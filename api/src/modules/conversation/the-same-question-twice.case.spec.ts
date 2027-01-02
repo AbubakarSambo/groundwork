@@ -114,7 +114,7 @@ describe('the note that merges onto what is already held', () => {
     expect(compose).toMatch(/await this\.theNoteFromTheLastTurnLands\(checkIn\.id\)/);
     /* The copy fetched before the wait is stale by definition, so the row is read again, after the wait, by the one view of
        the record across her sessions (M23), which reads this session's row fresh. */
-    expect(compose.indexOf('const { whole: notes, theirAnswers } = await this.whatTheRecordHoldsForThem(checkIn.id);'))
+    expect(compose.indexOf('await this.whatTheRecordHoldsForThem(checkIn.id);'))
       .toBeGreaterThan(compose.indexOf('await this.theNoteFromTheLastTurnLands(checkIn.id)'));
     const owner = SRC.slice(SRC.indexOf('private async whatTheRecordHoldsForThem('), SRC.indexOf('private whichHoleToPush('));
     expect(owner).toMatch(/this\.prisma\.checkIn\.findUnique\(\{\s*where: \{ id: checkInId \}/);

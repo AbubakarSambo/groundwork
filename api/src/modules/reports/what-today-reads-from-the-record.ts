@@ -27,7 +27,7 @@ import { everyLineTheFinalCheckPasses, type WhatTheRecordHolds } from '../conver
 import { whatTheRecordHolds } from '../conversation/what-the-record-holds';
 import { inASentence } from '../board/a-phrase-inside-a-sentence';
 import { theAccountOf, type TheAccount } from '../account/the-account';
-import { theFactSaid } from '../account/the-facts-said';
+import { theFactSaid, whenTheyToldUsOfTheWait } from '../account/the-facts-said';
 
 /** A phrase put inside a sentence, as the board does it (board.service's inASentence, kept here so
  *  the report does not import the board's service). */
@@ -317,7 +317,8 @@ export async function forTheLeadFrom(prisma: any, groundId: string, l: Loaded, r
     const what = waiting.length === 1 && waiting[0] ? inASentence(String(d.what ?? '').replace(/\b(?:my|mine)\b/gi, `${waiting[0]}’s`)) : inASentence(d.what);
     /* The wait is said by the account's one sentence for it, where its words read after "for" as they were written to; never dropped into
        "Sort out ..." or "Decide what to do about ..." (fix round 27, D-08-R26-01: "Sort out Baraka Mwangi to go back to Shela ..."). */
-    const theWaits = rows.map((r) => `${theFactSaid({ fact: 'wait', ref: String(r.id) } as any, l.account, (pid) => (pid && pid === lead?.id ? 'you' : pid ? nameOf(pid) : null))}.`).join(' ');
+    const called = (pid?: string | null) => (pid && pid === lead?.id ? 'you' : pid ? nameOf(pid) : null);
+    const theWaits = rows.map((r) => `${theFactSaid({ fact: 'wait', ref: String(r.id) } as any, l.account, called)}.${whenTheyToldUsOfTheWait(l.account.waits.find((w) => w.id === String(r.id)), l.account, called)}`).join(' ');
     const decide = QUESTION_WORD.test(what) ? `Decide ${what}.` : theWaits;
     const why = QUESTION_WORD.test(what) ? theWaits : onTheLead(d) ? 'Only you can settle it.' : `${andList(waiting)} cannot move until it is settled.`;
     const thenAsSaid = rows.map((r) => (r.then ?? '').trim()).find(Boolean);

@@ -179,7 +179,7 @@ describe('2. how often a blocker was raised', () => {
     const said = Object.fromEntries(b.blockers.map((x: any) => [x.name, x.raised?.says]));
     expect(Object.keys(said).sort()).toEqual(['the new price list', 'the pipeline fix']);
     /* Changed 21 December 2026 (fix plan 15, U2b): the day it was first raised, never a count a row cannot know. */
-    expect(said['the new price list']).toBe('This wait began on 3 September.');
+    expect(said['the new price list']).toBe('Baraka Otieno told us on 3 September.');
     expect(b.dependencies.every((d: any) => d.raised === undefined)).toBe(true);
   });
   it('Rukia reads hers, and where people see only themselves, Baraka reads only his', async () => {

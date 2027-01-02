@@ -3696,6 +3696,8 @@ function theScenariosOwnPack(
 // ---------------------------------------------------------------------------
 
 export interface PromptContext {
+  /** Whether this is for the one call that hears the whole check-in, whose own core says how it asks and when it ends (the-lean-conversation.ts). */
+  theOneCall?: boolean;
   scenario: GroundScenario;
   partyType: PartyType;
   /** The first name of the person answering, where they have given one. Null: do not call them anything. */
@@ -4045,7 +4047,7 @@ function buildActivePathway(ctx: PromptContext): string {
    * One instruction for the first session; whether the work has such records, and what each still lacks, is the model's reading.
    */
   /* The ask itself is the opener's (the-first-thing-it-says-is-its-own-job.ts, the 19 December demo run, F4.D4): "ask early" here was outweighed by the opener's own last word. */
-  const theRecordsTheyHave = `\n\nTHE RECORDS THEY ALREADY HAVE: where this work is a set of open items that have papers (applications, requests, letters, bills, cases), the first question of their first session asks for the records they already have, whether you opened the session or they wrote first. Once the first of them are in, say back in a few short sentences what you now hold, one item at a time with its date and its value, and ask whether that is right. Their "Yes", or their correction, answers that check: take it, say what changed if anything did, then carry on with the one question that follows from what they just told you, holding in mind what the items still lack (what one is worth, when it was sent, when a reply is due) and never asking for it item by item.`;
+  const theRecordsTheyHave = `\n\nTHE RECORDS THEY ALREADY HAVE: where this work is a set of open items that have papers (applications, requests, letters, bills, cases), the first question of their first session asks for the records they already have, whether you opened the session or they wrote first.${ctx.theOneCall ? '' : ` Once the first of them are in, say back in a few short sentences what you now hold, one item at a time with its date and its value, and ask whether that is right. Their "Yes", or their correction, answers that check: take it, say what changed if anything did, then carry on with the one question that follows from what they just told you, holding in mind what the items still lack (what one is worth, when it was sent, when a reply is due) and never asking for it item by item.`}`;
 
   if (sessionNumber === 1) {
     // Merge, don't replace: a scenario-specific pack (DB override first, then
@@ -4056,7 +4058,11 @@ function buildActivePathway(ctx: PromptContext): string {
     // with no pack, so nothing regresses to silence.
     /* WHICH OF THE THREE, so the pack's six cells are reachable. See the-scenario-table.ts. */
     if (pack) {
-      return `SESSION 1 OPENING RULE: Do not open with a question. Open with one sentence that names what this ground is for or why this record matters now. Then work through the pathway below across multiple exchanges, one question at a time. Never list more than one question in a single message.${theRecordsTheyHave}\n\n${pack}`;
+      /* The one call keeps its own list of what is open, so the guide says what matters here, not the order; and an opening that waited to ask was sent back. */
+      const howItOpens = ctx.theOneCall
+        ? 'THE FIRST MESSAGE of this session: one sentence that says what this check-in is for, then your first question. The guide below says what matters in this situation.'
+        : 'SESSION 1 OPENING RULE: Do not open with a question. Open with one sentence that names what this ground is for or why this record matters now. Then work through the pathway below across multiple exchanges, one question at a time. Never list more than one question in a single message.';
+      return `${howItOpens}${theRecordsTheyHave}\n\n${pack}`;
     }
     const n = selectPathwayNumber(scenario, partyType, relHistory);
     return `SESSION 1 OPENING RULE: Do not open with a question. Open with one sentence that names what this ground is for or why this record matters now. Then ask exactly this question. One statement. One question. Nothing else.\n\nPathway ${n}: ${PATHWAY_QUESTIONS[n] ?? PATHWAY_QUESTIONS[20]}${theRecordsTheyHave}`;
@@ -4361,7 +4367,8 @@ export function buildIntakeBlock(ctx: PromptContext): string {
     '══ GROUND CHECK-IN INTAKE ══',
     '',
     registerFor(ctx.scenario),
-    NOT_EVERY_TURN_IS_A_QUESTION,
+    /* The one call asks one question in each message, by its own core: told here that it need not, it was refused for asking nothing. */
+    ...(ctx.theOneCall ? [] : [NOT_EVERY_TURN_IS_A_QUESTION]),
     '',
     `GROUND: ${ctx.groundLabel}`,
     /*

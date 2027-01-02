@@ -9,7 +9,7 @@ import { peersAreNamedOn } from './peers-are-named';
 import { askTheReportsDoor } from './one-persons-circumstances-stay-their-own';
 import { whatEachLabelIsCalled, withoutInternalLabelsIn, youTakesItsVerb } from './no-internal-label-reaches-anyone';
 import { theAccountOf } from '../account/the-account';
-import { theFactSaid } from '../account/the-facts-said';
+import { theFactSaid, whenTheyToldUsOfTheWait } from '../account/the-facts-said';
 
 export interface AStepAsRead {
   /** need, request, question, approval, priority, delay or effect. */
@@ -94,9 +94,9 @@ export class TheBlockerTraceService {
     };
     const say = <T extends Record<string, string>>(gid: string, text: T): T => this.say(byId.get(gid)!, reader, text);
     /* A wait here as the account says it to this reader: who waits, on whom, for what, since when (account/the-facts-said.ts). */
-    const theWaitSaid = (id: string, end: string): string | null => {
+    const theWaitSaid = (id: string, then = ''): string | null => {
       const said = theFactSaid({ fact: 'wait', ref: id }, account, (pid) => nameIn(groundId, pid ?? null));
-      return said ? say(groundId, { text: `${said.charAt(0).toUpperCase()}${said.slice(1)}${end}` }).text : null;
+      return said ? say(groundId, { text: `${said.charAt(0).toUpperCase()}${said.slice(1)}.${whenTheyToldUsOfTheWait(account.waits.find((w) => w.id === id), account, (pid) => nameIn(groundId, pid ?? null))}${then}` }).text : null;
     };
 
     const traces: TheBlockerTraceAsRead[] = [];
@@ -109,7 +109,7 @@ export class TheBlockerTraceService {
       if (!mine.whole && trace.anchorDependencyId) {
         const anchor = account.waits.find((w) => w.id === trace.anchorDependencyId) ?? null;
         if (anchor?.waitingOnGroundId && mine.hiddenGroundIds.includes(anchor.waitingOnGroundId) && groundId === trace.endGroundId && mine.mayReadAStepBy(groundId, anchor.fromParticipantId)) {
-          waitingOn = theWaitSaid(anchor.id, '.');
+          waitingOn = theWaitSaid(anchor.id);
           theTeamWasNamed = !anchor.onParticipantId && !!(anchor.onLabel ?? '').trim();
         }
       }
@@ -155,7 +155,7 @@ export class TheBlockerTraceService {
         whereItStarted: null,
         decisionNeeded: null,
         decidedBy: null,
-        waitingOn: theWaitSaid(w.id, ', and nothing on record follows it further yet.'),
+        waitingOn: theWaitSaid(w.id, ' Nothing on record follows it further yet.'),
       });
     }
     return { traces };

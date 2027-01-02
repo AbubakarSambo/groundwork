@@ -197,10 +197,10 @@ describe('Wairimu, who runs the check-in and is waited on', () => {
     await b.ask('app', 'wairimu', 'where am I needed');
     expect(b.block('WHERE YOU ARE NEEDED THIS WEEK')).toBe([
       WHAT_IT_ASKS.WAITING_ON_YOU,
-      '- Femi Ade has been waiting on you for the new price list for Kilimani since 10 September.',
-      '- Juma Otieno has been waiting on you for the delivery van for the Karen route since 12 September.',
-      `- Somebody in ${SALES} has been waiting on you for the stock count for the Ngong Road shop since 18 September.`,
-      `- Femi Ade has been waiting on you for the Westgate margin figures since 20 September.`,
+      '- Femi Ade has been waiting on you for the new price list for Kilimani. Femi Ade said so on 10 September.',
+      '- Juma Otieno has been waiting on you for the delivery van for the Karen route. Juma Otieno said so on 12 September.',
+      `- Somebody in ${SALES} has been waiting on you for the stock count for the Ngong Road shop. Somebody in ${SALES} said so on 18 September.`,
+      `- Femi Ade has been waiting on you for the Westgate margin figures. Femi Ade said so on 20 September.`,
     ].join('\n'));
   });
 
@@ -209,9 +209,9 @@ describe('Wairimu, who runs the check-in and is waited on', () => {
     await wa.ask('whatsapp', 'wairimu', 'where am I needed');
     expect(wa.block('WHERE YOU ARE NEEDED THIS WEEK')).toBe([
       WHAT_IT_ASKS.WAITING_ON_YOU,
-      '- Femi Ade has been waiting on you for the new price list for Kilimani since 10 September.',
-      '- Juma Otieno has been waiting on you for the delivery van for the Karen route since 12 September.',
-      `- Somebody in ${SALES} has been waiting on you for the stock count for the Ngong Road shop since 18 September.`,
+      '- Femi Ade has been waiting on you for the new price list for Kilimani. Femi Ade said so on 10 September.',
+      '- Juma Otieno has been waiting on you for the delivery van for the Karen route. Juma Otieno said so on 12 September.',
+      `- Somebody in ${SALES} has been waiting on you for the stock count for the Ngong Road shop. Somebody in ${SALES} said so on 18 September.`,
     ].join('\n'));
     expect(wa.prompts.filter((p) => p.includes('Westgate margin'))).toEqual([]);
   });
@@ -221,29 +221,29 @@ describe('Wairimu, who runs the check-in and is waited on', () => {
     const said = await app.ask('app', 'wairimu', 'who is waiting on me');
     expect(app.block('WHO IS WAITING ON WHOM')).toBe([
       'Other people have said they are waiting on you for these things.',
-      `- Femi Ade has been waiting on you for the new price list for Kilimani since 10 September, in the check-in ${SALES}.`,
-      `- Juma Otieno has been waiting on you for the delivery van for the Karen route since 12 September, in the check-in ${SALES}.`,
-      `- Somebody in ${SALES} has been waiting on you for the stock count for the Ngong Road shop since 18 September.`,
-      `- Femi Ade has been waiting on you for the Westgate margin figures since 20 September, in the check-in ${KEPT}.`,
+      `- Femi Ade has been waiting on you for the new price list for Kilimani, in the check-in ${SALES}. Femi Ade said so on 10 September.`,
+      `- Juma Otieno has been waiting on you for the delivery van for the Karen route, in the check-in ${SALES}. Juma Otieno said so on 12 September.`,
+      `- Somebody in ${SALES} has been waiting on you for the stock count for the Ngong Road shop. Somebody in ${SALES} said so on 18 September.`,
+      `- Femi Ade has been waiting on you for the Westgate margin figures, in the check-in ${KEPT}. Femi Ade said so on 20 September.`,
       '',
       FROM_OTHERS,
     ].join('\n'));
-    expect(said).toContain(`Femi Ade has been waiting on you for the new price list for Kilimani since 10 September, in the check-in ${SALES}.`);
+    expect(said).toContain(`Femi Ade has been waiting on you for the new price list for Kilimani, in the check-in ${SALES}. Femi Ade said so on 10 September.`);
     const phone = aBaridi();
     const onThePhone = await phone.ask('whatsapp', 'wairimu', 'who is waiting on me');
     for (const text of [onThePhone, ...phone.prompts]) {
       expect(text).not.toContain('Westgate margin');
       expect(text).not.toContain(KEPT);
     }
-    expect(onThePhone).toContain(`Femi Ade has been waiting on you for the new price list for Kilimani since 10 September, in the check-in ${SALES}.`);
+    expect(onThePhone).toContain(`Femi Ade has been waiting on you for the new price list for Kilimani, in the check-in ${SALES}. Femi Ade said so on 10 September.`);
   });
 
   it('"what should I do next" is given Femi first, by name, with the day his wait began', async () => {
     for (const door of DOORS) {
       const b = aBaridi();
       const said = await b.ask(door, 'wairimu', 'what should I do next');
-      expect(b.block('WHO IS WAITING ON WHOM')?.split('\n')[1]).toBe(`- Femi Ade has been waiting on you for the new price list for Kilimani since 10 September, in the check-in ${SALES}.`);
-      expect(said.split('\n')[0]).toBe(`Femi Ade has been waiting on you for the new price list for Kilimani since 10 September, in the check-in ${SALES}.`);
+      expect(b.block('WHO IS WAITING ON WHOM')?.split('\n')[1]).toBe(`- Femi Ade has been waiting on you for the new price list for Kilimani, in the check-in ${SALES}. Femi Ade said so on 10 September.`);
+      expect(said.split('\n')[0]).toBe(`Femi Ade has been waiting on you for the new price list for Kilimani, in the check-in ${SALES}. Femi Ade said so on 10 September.`);
     }
   });
 });
@@ -254,13 +254,13 @@ describe('Miriam, a colleague in the check-in, who is waited on and waits hersel
       const b = aBaridi();
       const said = await b.ask(door, 'miriam', 'who is waiting on me');
       expect(b.block('WHO IS WAITING ON WHOM')).toBe([
-        `Femi Ade says they cannot go on without the signed delivery schedule for Westgate, and has been waiting on you for it since 15 September, in the check-in ${SALES}.`,
+        `Femi Ade says they cannot go on without the signed delivery schedule for Westgate, and has been waiting on you for it, in the check-in ${SALES}. Femi Ade said so on 15 September.`,
         '',
         FROM_OTHERS,
         '',
-        `You have been waiting for the handover notes for the Gigiri account since 16 September, in the check-in ${PIP}.`,
+        `You have been waiting for the handover notes for the Gigiri account, in the check-in ${PIP}. You said so on 16 September.`,
       ].join('\n'));
-      expect(said).toContain(`Femi Ade says they cannot go on without the signed delivery schedule for Westgate, and has been waiting on you for it since 15 September, in the check-in ${SALES}.`);
+      expect(said).toContain(`Femi Ade says they cannot go on without the signed delivery schedule for Westgate, and has been waiting on you for it, in the check-in ${SALES}. Femi Ade said so on 15 September.`);
     }
   });
 });
@@ -271,9 +271,9 @@ describe('Tom, the person a performance plan is about', () => {
       for (const q of ['who is waiting on me', 'where am I needed']) {
         const b = aBaridi();
         const said = await b.ask(door, 'tom', q);
-        expect(b.block('WHO IS WAITING ON WHOM')).toBe([`Somebody in ${PIP} has been waiting on you for the handover notes for the Gigiri account since 16 September.`, '', FROM_OTHERS].join('\n'));
-        expect(b.block('WHERE YOU ARE NEEDED THIS WEEK')).toBe([WHAT_IT_ASKS.WAITING_ON_YOU, `- Somebody in ${PIP} has been waiting on you for the handover notes for the Gigiri account since 16 September.`].join('\n'));
-        expect(said).toContain(`Somebody in ${PIP} has been waiting on you for the handover notes for the Gigiri account since 16 September.`);
+        expect(b.block('WHO IS WAITING ON WHOM')).toBe([`Somebody in ${PIP} has been waiting on you for the handover notes for the Gigiri account. Somebody in ${PIP} said so on 16 September.`, '', FROM_OTHERS].join('\n'));
+        expect(b.block('WHERE YOU ARE NEEDED THIS WEEK')).toBe([WHAT_IT_ASKS.WAITING_ON_YOU, `- Somebody in ${PIP} has been waiting on you for the handover notes for the Gigiri account. Somebody in ${PIP} said so on 16 September.`].join('\n'));
+        expect(said).toContain(`Somebody in ${PIP} has been waiting on you for the handover notes for the Gigiri account. Somebody in ${PIP} said so on 16 September.`);
         for (const text of [said, ...b.given]) expect(text).not.toMatch(/Miriam|Njeri/);
       }
     }
@@ -286,9 +286,9 @@ describe('Femi, who waits on others', () => {
     const said = await b.ask('app', 'femi', 'what am I waiting on');
     expect(b.block('WHO IS WAITING ON WHOM')).toBe([
       'You have said you are waiting for these things.',
-      `- You have been waiting for the new price list for Kilimani since 10 September, in the check-in ${SALES}.`,
-      `- You said you cannot go on without the signed delivery schedule for Westgate, and you have been waiting for it since 15 September, in the check-in ${SALES}.`,
-      `- You have been waiting for the Westgate margin figures since 20 September, in the check-in ${KEPT}.`,
+      `- You have been waiting for the new price list for Kilimani, in the check-in ${SALES}. You said so on 10 September.`,
+      `- You said you cannot go on without the signed delivery schedule for Westgate, and you have been waiting for it, in the check-in ${SALES}. You said so on 15 September.`,
+      `- You have been waiting for the Westgate margin figures, in the check-in ${KEPT}. You said so on 20 September.`,
     ].join('\n'));
     for (const text of [said, ...b.given]) expect(text).not.toMatch(/Juma|Kofi|Gigiri|Ngong/);
   });

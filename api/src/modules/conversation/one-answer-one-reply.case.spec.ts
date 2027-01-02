@@ -8,6 +8,7 @@ import { ConversationService } from './conversation.service';
  */
 function aService() {
   const s = Object.create(ConversationService.prototype) as any;
+  s.openRoundReads = new Map(); s.readTheOpenRoundSoon = () => {};
   s.logger = { log: jest.fn(), warn: jest.fn(), debug: jest.fn() };
   let release!: () => void;
   const gate = new Promise<void>((r) => { release = r; });
@@ -52,6 +53,7 @@ describe('the same answer, arriving twice while it is answered', () => {
 describe('a second press after the closing reply (request 47)', () => {
   function pressedAgain(reply: string) {
     const s = Object.create(ConversationService.prototype) as any;
+    s.openRoundReads = new Map(); s.readTheOpenRoundSoon = () => {};
     s.logger = { log: jest.fn(), warn: jest.fn(), debug: jest.fn() };
     s.aSessionUnderway = jest.fn(async () => ({ id: 'c1' }));
     const now = Date.now();

@@ -3,6 +3,7 @@ import { ConversationService } from '../conversation/conversation.service';
 import { WHAT_KIND_OF_WORK_SCHEMA } from './a-job-is-read-from-what-they-do';
 import { buildContribution } from './reads';
 import { ROLE_MAPS, RoleFunction } from './role-maps';
+import { NOT_NAMED_YET } from '../suites/correct-their-job';
 
 /**
  * THE ROLE COMES FROM THE PERSON (Halden round 3, group 13, R100).
@@ -74,6 +75,16 @@ describe('what Musa reads: the role is put to him once, in one line', () => {
     const block = await service.roleConfirmationBlockFor('p-musa', RoleFunction.GOVERNMENT_LIAISON, 0.6, 2);
     expect(block).toContain('"From what you have told me, most of your work is working with government offices. Is that right? If not, tell me in your own words what you do."');
     expect(block).toContain('as a line of its own and not joined to any other question');
+  });
+
+  it('nothing is asked where he has already said what his job is, though nobody asked him', async () => {
+    const { service, prisma } = aService();
+    prisma.roleInterviewAnswer = { findFirst: jest.fn(async () => ({ roleName: 'IDEC officer', owns: 'I look after the exemption certificates.' })) };
+    expect(await service.roleConfirmationBlockFor('p-musa', RoleFunction.GOVERNMENT_LIAISON, 0.6, 2)).toBe('');
+    expect(prisma.roleInterviewAnswer.findFirst.mock.calls[0][0].where).toMatchObject({ organizationId: 'org-halden' });
+    /* Only what gets in his way was kept: that does not say what his job is, so he is still asked. */
+    prisma.roleInterviewAnswer.findFirst.mockResolvedValue({ roleName: NOT_NAMED_YET, owns: null, inTheWay: 'The ministry is slow.' });
+    expect(await service.roleConfirmationBlockFor('p-musa', RoleFunction.GOVERNMENT_LIAISON, 0.6, 2)).toContain('Is that right?');
   });
 
   it('nothing is asked once he has answered', async () => {

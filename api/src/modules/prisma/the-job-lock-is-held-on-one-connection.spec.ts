@@ -25,8 +25,8 @@ describeLocal('the job lock is held on one connection for the whole job', () => 
     await b.$connect();
   });
   afterAll(async () => {
-    await a.$disconnect();
-    await b.$disconnect();
+    await a.onModuleDestroy();
+    await b.onModuleDestroy();
   });
 
   it('runs the job, and a second copy skips while the first is running', async () => {
@@ -51,6 +51,20 @@ describeLocal('the job lock is held on one connection for the whole job', () => 
     await expect(a.withAdvisoryLock(KEY, async () => { throw new Error('the job failed'); })).rejects.toThrow('the job failed');
     await expect(b.withAdvisoryLock(KEY, async () => undefined)).resolves.toBe(true);
   });
+
+  /* Eight jobs start together each quarter of an hour. On a pool of five each held one connection for its lock and waited for another to work
+     on, so nothing moved for ten seconds, and nor did anybody's message (1 January 2027). */
+  it('jobs that start together never wait on each other for a connection, however few there are', async () => {
+    process.env.DATABASE_URL = `${LOCAL}${LOCAL.includes('?') ? '&' : '?'}connection_limit=2&pool_timeout=2`;
+    const small = new PrismaService();
+    try {
+      const ran = await Promise.all([1, 2, 3, 4, 5, 6].map((n) => small.withAdvisoryLock(KEY + n, async () => { await new Promise((r) => setTimeout(r, 50)); await small.$queryRaw`SELECT 1`; })));
+      expect(ran).toEqual([true, true, true, true, true, true]);
+    } finally {
+      await small.onModuleDestroy();
+      process.env.DATABASE_URL = LOCAL;
+    }
+  }, 20_000);
 
   it('gives a job an hour before Postgres takes the lock back', () => {
     expect(A_JOB_MAY_HOLD_ITS_LOCK_FOR_MS).toBe(60 * 60 * 1000);

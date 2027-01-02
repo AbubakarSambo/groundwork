@@ -13,9 +13,9 @@ const NOW = new Date('2026-10-09T08:00:00Z');
 
 describe('B-094: the day in a sentence', () => {
   it('is 9 October in Nairobi, and was 8 October in the zone the engine always used', () => {
-    expect(whenTheWaitBegan({ createdAt: HALIMA_CHECKED_IN }, NOW)?.says).toBe('This wait began on 8 October.');
+    expect(whenTheWaitBegan({ createdAt: HALIMA_CHECKED_IN }, NOW, 'Halima')?.says).toBe('Halima told us on 8 October.');
     inTheOrganisationsDay('Africa/Nairobi', () => {
-      expect(whenTheWaitBegan({ createdAt: HALIMA_CHECKED_IN }, NOW)?.says).toBe('This wait began on 9 October.');
+      expect(whenTheWaitBegan({ createdAt: HALIMA_CHECKED_IN }, NOW, 'Halima')?.says).toBe('Halima told us on 9 October.');
       expect(theDayInWords(HALIMA_CHECKED_IN, NOW)).toBe('9 October');
       const rows = [{ sessionNumber: 2, status: 'NOT_STARTED', availableFrom: new Date('2026-10-15T22:57:00Z') }];
       expect(whatEachSessionSays(2, rows as any, 1, NOW).says).toBe('Check-in 2 opens on 16 October.');

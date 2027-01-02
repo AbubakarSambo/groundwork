@@ -107,11 +107,14 @@ export async function takeItOutOfTheCheckIn(prisma: any, found: { turnId: string
   const row: any = await prisma.checkIn.findUnique({ where: { id: found.checkInId }, select: { whatWeHave: true, sessionReport: true } });
   /* A claim keeps their own words (what-we-have-so-far.ts, Claim.said), so one noted from this part is one whose words it holds. */
   const claims: any[] = row?.whatWeHave?.claims ?? [];
-  const keptClaims = claims.filter((c) => !(String(c?.said ?? '').trim() && found.words.includes(String(c.said).trim())));
+  const holdsTheirs = (said: string) => !!said && (found.words.includes(said) || said.includes(found.words));
+  const keptClaims = claims.filter((c) => !holdsTheirs(String(c?.said ?? '').trim()));
+  /* The list one call keeps names each thing in its own words, which may say what was taken out, so it goes whole: their next message writes it again from what stays. */
+  const { items, put, ...notes } = row?.whatWeHave ?? {};
   const read: any[] = row?.sessionReport?.messages ?? [];
   const itHadBeenRead = read.some((m) => m?.turnId === found.turnId);
   const data: any = {};
-  if (keptClaims.length !== claims.length) data.whatWeHave = { ...row.whatWeHave, claims: keptClaims };
+  if (keptClaims.length !== claims.length || items || put) data.whatWeHave = { ...notes, claims: keptClaims };
   if (itHadBeenRead) data.sessionReport = { ...row.sessionReport, messages: read.filter((m) => m?.turnId !== found.turnId) };
   if (Object.keys(data).length) await prisma.checkIn.update({ where: { id: found.checkInId }, data });
   return { itHadBeenRead };

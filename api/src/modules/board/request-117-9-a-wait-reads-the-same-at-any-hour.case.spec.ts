@@ -44,11 +44,11 @@ describe('request 117 (9): the same record reads the same at any hour', () => {
   it('the lead and the admin who set it up read the day each wait began', async () => {
     for (const reader of [RUKIA_RUNS_IT, GRACE_SET_IT_UP]) {
       const b = await readAt(READ_AT_20_46, reader);
-      expect(b.howItIsGoing.glance.inTheWay.sinceSays).toBe('since 27 September');
+      expect(b.howItIsGoing.glance.inTheWay.saidOnSays).toBe('This was said on 27 September.');
     }
     const grace = await readAt(READ_AT_20_46, GRACE_SET_IT_UP);
     const amani = (grace.eachPerson as any[]).find((r) => r.participantId === 'p-amani');
-    expect(amani.says).toContain('since 28 September');
+    expect(amani.says).toContain('said so on 28 September.');
   });
 });
 
@@ -74,9 +74,9 @@ describe('request 117 (9): the coaching and the probes say the day, at any hour'
   it('Rukia reads who is waiting on her, and since when', async () => {
     jest.setSystemTime(READ_AT_20_46);
     const c: any = await svc().coachingForTheBoard('g1', 'u-rukia');
-    expect(c.yours.beforeNextTime[0]).toBe('Baraka Mwangi and Amani Wekesa are waiting on you for the discount and the price list. The first of these waits began on 24 September. Either do them, or give a date you can do them by.');
+    expect(c.yours.beforeNextTime[0]).toBe('Baraka Mwangi and Amani Wekesa are waiting on you for the discount and the price list. The first of these was said on 24 September. Either do them, or give a date you can do them by.');
     const g: any = await svc().coachingForTheBoard('g1', 'u-grace');
     expect(g.eachPerson.find((p: any) => p.who === 'Amani Wekesa').probe[0])
-      .toBe('Amani Wekesa has been waiting on Rukia Otieno for the price list since 29 September.');
+      .toBe('Amani Wekesa has been waiting on Rukia Otieno for the price list. Amani Wekesa said so on 29 September.');
   });
 });

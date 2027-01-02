@@ -42,7 +42,7 @@ describe('a report is given the rounds from the record (recording 24, F2.1A, F4.
     const said = theRoundsSaid(ACCOUNT, (pid) => NAMES[pid ?? ''] ?? null, QUESTIONS);
     console.log(`WHAT THE WRITER IS GIVEN FOR FATIMA\n${said.join('\n')}`);
     expect(said).toEqual([
-      'It asks 2 questions. Which bills moved this week, and to which stage? What does the office need to do about them?',
+      'The lead wants to find out 2 things. Which bills moved this week, and to which stage? What does the office need to do about them?',
       'Check-in 1 opened on Thursday 7 January. Ngozi Eze answered it on Thursday 7 January. Tunde Adeyemi answered it on Thursday 7 January.',
       'Check-in 2 opened on Friday 8 January. Ngozi Eze answered it on Friday 8 January. Tunde Adeyemi has not answered it.',
     ]);
@@ -89,7 +89,7 @@ describe('a set-up line is given with who wrote it and when (recording 24)', () 
       console.log(`WHAT THE WRITER IS GIVEN FOR ${who.toUpperCase()}\n${refs?.label}\n${refs?.text}`);
       expect(refs?.label).toBe('What was written down about "National Assembly", with who wrote each line and when');
       expect(refs?.text).toBe('- Write a memo on the Sugar Council bill before second reading. Patience Okafor wrote this down on Monday 4 January 2027.');
-      expect(out.find((s) => s.id === 'checkin:g-na')?.text ?? '').toContain('It asks 2 questions.');
+      expect(out.find((s) => s.id === 'checkin:g-na')?.text ?? '').toContain('The lead wants to find out 2 things.');
     });
   }
 });

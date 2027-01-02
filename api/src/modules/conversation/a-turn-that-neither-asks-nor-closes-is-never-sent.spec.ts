@@ -164,8 +164,8 @@ describe('a check that takes the question out does not end the check-in', () => 
   });
 
   it('the short prompt: the same, and a reply that asks nothing stands as it is', async () => {
-    const before = { GW_LEAN_CONVERSATION: process.env.GW_LEAN_CONVERSATION, NODE_ENV: process.env.NODE_ENV, DATABASE_URL: process.env.DATABASE_URL };
-    Object.assign(process.env, { GW_LEAN_CONVERSATION: '1', NODE_ENV: 'development', DATABASE_URL: 'postgresql://nobody@localhost/gw_sweep_test' });
+    const before = { NEW_CONVERSATION_FOR: process.env.NEW_CONVERSATION_FOR };
+    Object.assign(process.env, { NEW_CONVERSATION_FOR: 'everyone' });
     try {
       for (const reply of [`${REFUSAL} ${OURS}`, REFUSAL]) {
         const out = await send([reply]);

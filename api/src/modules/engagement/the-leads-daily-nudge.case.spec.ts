@@ -334,7 +334,7 @@ describe('the risks', () => {
       waits: [{ id: 'w-2', groundId: 'g-sales', what: 'the pricing for Q4', namedTheThing: true, onLabel: null, status: 'WAITING', createdAt: day('2026-10-08'), dueOn: null, blockerKind: 'DECISION', fromParticipantId: 'p-kofi', onParticipantId: 'p-wairimu', fromParticipant: PEOPLE['p-kofi'], onParticipant: PEOPLE['p-wairimu'] }],
     });
     await m.run();
-    expect(under(m.mails[0], 'Needs you')).toEqual([['Answer Kofi', 'Kofi is waiting on you for the pricing for Q4, since Thursday 8 October.']]);
+    expect(under(m.mails[0], 'Needs you')).toEqual([['Answer Kofi', 'Kofi is waiting on you for the pricing for Q4.']]);
   });
 
   it('an answer somebody is waiting on her for, with no day and no kind, needs her too (Drop Access, 16 October), with Release 1\'s switch on', async () => {
@@ -343,7 +343,7 @@ describe('the risks', () => {
       waits: [{ id: 'w-9', groundId: 'g-sales', what: 'an answer about the KES 4,500 price for Juja Hardware', namedTheThing: true, onLabel: null, status: 'WAITING', createdAt: day('2026-10-08'), dueOn: null, blockerKind: null, fromParticipantId: 'p-kofi', onParticipantId: 'p-wairimu', fromParticipant: PEOPLE['p-kofi'], onParticipant: PEOPLE['p-wairimu'] }],
     });
     await m.run();
-    expect(under(m.mails[0], 'Needs you')).toEqual([['Answer Kofi', 'Kofi is waiting on you for an answer about the KES 4,500 price for Juja Hardware, since Thursday 8 October.']]);
+    expect(under(m.mails[0], 'Needs you')).toEqual([['Answer Kofi', 'Kofi is waiting on you for an answer about the KES 4,500 price for Juja Hardware.']]);
   });
 
   it('a wait with a day that has passed is overdue on the team, in the one who owes it, once they said it is theirs', async () => {

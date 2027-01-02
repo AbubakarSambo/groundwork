@@ -140,7 +140,7 @@ describe('the register read from the record, and the three questions it answers'
       'You have 5 matters outstanding.',
       'Circulate the committee minutes. Ibrahim Sule has it, and it is due Friday 13 November, a day I worked out from "by Friday".',
       'Chase the audit letter. Nobody has confirmed who owns it.',
-      'Get the ministry’s reply on the budget. Amina Yusuf has it, and it has been waiting on the ministry since Monday 2 November.',
+      'Get the ministry’s reply on the budget. Amina Yusuf has it, and it has been waiting on the ministry.',
       'Think about my own retirement date. You have it.',
       'File the quarterly assembly summary. Ibrahim Sule said it was done, but nothing shows it yet, so I have not counted it as finished.',
     ].join('\n'));

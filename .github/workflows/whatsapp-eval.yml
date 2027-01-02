@@ -5,9 +5,10 @@ name: WhatsApp eval (PR)
 # a phone. It covers what the 24 scenarios cannot: which organisation and which check-in a message
 # goes to, whether an answer is kept, and whether somebody is asked about a colleague's work.
 #
-# Added 31 December 2026 (Abubakar), after three people had to test it by hand. It runs twice, on the
-# pull request and on the code it would change, so a result can be compared. Only the pull request's
-# run can fail. The conversations are in each run's summary.
+# Added 31 December 2026 (Abubakar), after three people had to test it by hand. It runs on the
+# pull request and on the code it would change, so a result can be compared, and a third time on the
+# pull request with one call hearing each check-in (one-call-hears-the-check-in.ts), which is on nowhere
+# else. Only the pull request's own run can fail. The conversations are in each run's summary.
 
 on:
   pull_request:
@@ -22,15 +23,33 @@ on:
       - "!api/src/modules/conversation/eval-bench/**"
       - "api/journey/whatsapp/**"
       - ".github/workflows/whatsapp-eval.yml"
-  workflow_dispatch: {}
+  # By hand, this check, or the fifty-four chats (many-chats.yml), which are started from here because this file is on main.
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to run
+        type: choice
+        options: [whatsapp, many chats, "many chats, a trial of four"]
+        default: whatsapp
 
 concurrency:
-  group: whatsapp-eval-${{ github.ref }}
+  group: whatsapp-eval-${{ github.ref }}${{ startsWith(inputs.what, 'many chats') && '-many-chats' || '' }}
   cancel-in-progress: true
 
 jobs:
+  many-chats:
+    name: Many chats
+    if: startsWith(inputs.what, 'many chats')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/many-chats.yml
+    with:
+      trial: ${{ inputs.what == 'many chats, a trial of four' }}
+    secrets: inherit
+
   run:
     name: Office check-in (${{ matrix.code }})
+    if: ${{ !startsWith(inputs.what, 'many chats') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     continue-on-error: ${{ matrix.code != 'this change' }}
@@ -39,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [this change, before it]
+        code: [this change, before it, one call]
 
     services:
       postgres:
@@ -47,7 +66,7 @@ jobs:
         env:
           POSTGRES_USER: groundwork
           POSTGRES_PASSWORD: groundwork
-          POSTGRES_DB: groundwork_eval
+          POSTGRES_DB: gw_sweep_whatsapp
         ports:
           - 5432:5432
         options: >-
@@ -57,8 +76,10 @@ jobs:
           --health-retries 10
 
     env:
-      DATABASE_URL: postgresql://groundwork:groundwork@127.0.0.1:5432/groundwork_eval
+      DATABASE_URL: postgresql://groundwork:groundwork@127.0.0.1:5432/gw_sweep_whatsapp
       NODE_ENV: development
+      # Who gets the new conversation (the-lean-conversation.ts). Empty is nobody.
+      NEW_CONVERSATION_FOR: ${{ matrix.code == 'one call' && 'everyone' || '' }}
       TZ: UTC
       PORT: "3000"
       CORS_ORIGINS: http://127.0.0.1:5173
@@ -89,7 +110,10 @@ jobs:
         if: matrix.code == 'before it'
         env:
           BASE: ${{ github.event.pull_request.base.sha || 'origin/staging' }}
-        run: git checkout "$BASE" -- src prisma package.json package-lock.json
+        # Removed first, so that a file this change adds does not stay among the code before it, which it may not compile with.
+        run: |
+          git rm -rq src prisma
+          git checkout "$BASE" -- src prisma package.json package-lock.json
 
       - uses: actions/setup-node@v4
         with:
@@ -117,13 +141,21 @@ jobs:
           npx ts-node -T journey/whatsapp/run.ts
           CODE=$?
           [ -f journey/whatsapp/out/whatsapp.md ] && cat journey/whatsapp/out/whatsapp.md >> "$GITHUB_STEP_SUMMARY"
+          # How often a report's first draft was asked for again, and why, from the API's own log.
+          {
+            echo "## The reports' first drafts"
+            echo ""
+            echo "- Written: $(grep -c 'the first draft holds' api.log)"
+            echo "- Asked for again, for any reason: $(grep -cE 'Ground [0-9a-f-]+: asking again' api.log)"
+            echo "- Asked for again because they copied somebody's words: $(grep -E 'Ground [0-9a-f-]+: asking again' api.log | grep -c 'it copied')"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
           exit $CODE
 
       - name: Keep the conversations and the API's log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: whatsapp-${{ matrix.code == 'this change' && 'after' || 'before' }}
+          name: whatsapp-${{ matrix.code == 'this change' && 'after' || matrix.code == 'one call' && 'one-call' || 'before' }}
           path: |
             api/journey/whatsapp/out/
             api/api.log

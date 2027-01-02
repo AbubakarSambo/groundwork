@@ -15,6 +15,7 @@ describe('the word finish, typed on its own', () => {
 
   const service = (answers: number) => {
     const s = Object.create(ConversationService.prototype) as any;
+    s.openRoundReads = new Map(); s.readTheOpenRoundSoon = () => {};
     s.logger = { log: () => {}, warn: () => {}, error: () => {} };
     s.aSessionUnderway = async () => ({ id: 'c1', groundId: 'g1', participantId: 'p1', isSelfCorrection: false });
     s.theSameAnswerAgain = async () => ({ kind: 'new' });

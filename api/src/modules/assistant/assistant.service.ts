@@ -135,7 +135,7 @@ import { thePersonWaitingAsTheyRead, atTheStartOfASentence, somebodyIn, aNameFor
 import { theAccountOf } from '../account/the-account';
 import { theAccountForThisReader } from '../account/the-account-for-this-reader';
 import { theRecordsClock, theDayItBegan } from '../board/a-wait-is-dated-not-counted';
-import { whenAWaitBegan } from '../grounds/when-a-wait-began';
+import { theDayInItsSentence, theDayOfAWait } from '../grounds/when-a-wait-began';
 import { WELCOME_KIND } from '../whatsapp/a-message-outside-the-window';
 import { formsOfTheSameNumber } from '../whatsapp/a-number-whatsapp-can-reach';
 import { OnboardingService } from '../grounds/onboarding.service';
@@ -2047,7 +2047,7 @@ export class AssistantService {
     }
     const waits = waitRows.map((w) => ({
       id: w.id, onYou: ids.includes(w.onParticipantId), what: String(w.what ?? '').slice(0, 200), checkIn: label.get(w.groundId) ?? '',
-      since: day(whenAWaitBegan(w)), endedOn: aWaitIsStillWaitedFor(w) ? null : day(whenAWaitEnded(w)?.on),
+      ...theDayOfAWait(w, day), endedOn: aWaitIsStillWaitedFor(w) ? null : day(whenAWaitEnded(w)?.on),
     }));
     /* What they told Ask before, their own words read only for them (a-persons-own-ask-turns.ts), so what Ask already settled with them is not asked again. */
     const who = askKey ?? (await Promise.resolve(db.person?.findFirst?.({ where: { organizationId, linkedUserId: userId }, select: { externalId: true } })).catch(() => null))?.externalId ?? null;
@@ -2557,22 +2557,26 @@ export class AssistantService {
      * and never by their address (the-person-waiting-by-name.ts).
      */
     const clock = theRecordsClock(waiting.map((w) => w.createdAt as any), new Date());
-    const since = (w: (typeof waiting)[number]) => { const began = whenAWaitBegan(w as any); return began ? ` since ${theDayItBegan(began, clock)}` : ''; };
+    const day = (w: (typeof waiting)[number], who: string) => theDayInItsSentence(theDayOfAWait(w as any, (d) => theDayItBegan(d, clock)), who);
     const where = (w: (typeof waiting)[number]) => (w.groundLabel?.trim() ? `, in the check-in ${w.groundLabel.trim()}` : '');
     const onYou = (w: (typeof waiting)[number]) => {
       const named = thePersonWaitingAsTheyRead(w, key, { readerIsAdmin });
       const who = atTheStartOfASentence(named);
       /* "Somebody in Sales team, Q3" already says where; it is not said twice. */
       const inIt = named === somebodyIn(w.groundLabel) ? '' : where(w);
+      const { since, told } = day(w, who);
       return w.status === DependencyStatus.BLOCKING
-        ? `${who} says they cannot go on without ${w.what}, and has been waiting on you for it${since(w)}${inIt}.`
-        : `${who} has been waiting on you for ${w.what}${since(w)}${inIt}.`;
+        ? `${who} says they cannot go on without ${w.what}, and has been waiting on you for it${since}${inIt}.${told}`
+        : `${who} has been waiting on you for ${w.what}${since}${inIt}.${told}`;
     };
     /* Whom they said they wait on, in their own words ("Baraka"): theirs to read, as they said it. */
     const fromWhom = (w: (typeof waiting)[number]) => (String((w as any).onLabel ?? '').trim() ? ` from ${String((w as any).onLabel).trim()}` : '');
-    const yours = (w: (typeof waiting)[number]) => (w.status === DependencyStatus.BLOCKING
-      ? `You said you cannot go on without ${w.what}${fromWhom(w)}, and you have been waiting for it${since(w)}${where(w)}.`
-      : `You have been waiting for ${w.what}${fromWhom(w)}${since(w)}${where(w)}.`);
+    const yours = (w: (typeof waiting)[number]) => {
+      const { since, told } = day(w, 'You');
+      return w.status === DependencyStatus.BLOCKING
+        ? `You said you cannot go on without ${w.what}${fromWhom(w)}, and you have been waiting for it${since}${where(w)}.${told}`
+        : `You have been waiting for ${w.what}${fromWhom(w)}${since}${where(w)}.${told}`;
+    };
     const aList = (lines: string[]) => (lines.length === 1 ? lines[0] : lines.map((l) => `- ${l}`).join('\n'));
 
     const parts: string[] = [];
@@ -11040,7 +11044,8 @@ export class AssistantService {
       for (const w of onThem) {
         const who = (runsIt || mayName.has(w.fromParticipantId) ? aNameFor(rows.find((r) => r.id === w.fromParticipantId)) : null) ?? somebodyIn(label);
         const what = w.what.replace(/[.\s]+$/, '');
-        said.push(`${atTheStartOfASentence(who)} is waiting on you ${/^to\b/i.test(what) ? '' : 'for '}${what}, in "${label}"${w.began ? `, since ${whenItWas(w.began, 'weekdayAndDay', zone)}` : ''}.`);
+        const { since, told } = theDayInItsSentence(theDayOfAWait(w, (d) => whenItWas(d, 'weekdayAndDay', zone)), who);
+        said.push(`${atTheStartOfASentence(who)} is waiting on you ${/^to\b/i.test(what) ? '' : 'for '}${what}, in "${label}"${since && `,${since}`}.${told}`);
       }
     }
     return said;

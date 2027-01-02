@@ -64,6 +64,12 @@ describe('the one renderer says each fact as the account holds it', () => {
     expect(said('stands', 'w-pack')).toBe("under way, as Kevin said, and the Ministry of Finance acknowledgement is filed on it");
   });
 
+  it('a stage its owner took back is said with what they said before, each with its day', () => {
+    const stood = [{ stage: 'Won', on: '2027-01-01T15:00:00.000Z', by: 'check-in' as const }, { stage: 'Contacted', on: '2027-01-08T15:00:00.000Z', by: 'check-in' as const, tookBack: true }];
+    const b = { ...a, items: [anItem({ id: 'w-tolu', kind: 'deal', name: "Mama Tolu's Provisions", whose: 'p-kevin', ownerParticipantId: 'p-kevin', stage: 'Contacted', stood })] };
+    expect(theFactSaid({ fact: 'stands', ref: 'w-tolu' } as any, b, WHO)).toBe('contacted, as Kevin said on 8 January 2027, after saying on 1 January 2027 that it was won');
+  });
+
   it('a wait that ended is said as ended, on its day and how', () => {
     expect(said('wait', 'd-parts')).toBe('Kevin was waiting on the supplier for the spare parts; that ended on Friday 8 January');
   });
@@ -298,7 +304,7 @@ describe('what is still open is said from the account, for each reader', () => {
   const bill = (id: string, name: string) => anItem({ id, kind: 'bill', name, whose: 'p-tunde', ownerParticipantId: 'p-tunde', stage: 'In progress', standsSaid: 'said to be under way' });
   const items = [bill('w-b1', 'Halden Ports Bill'), bill('w-b2', 'Halden Customs Amendment Bill'), bill('w-b3', 'Halden Free Zones Bill'),
     anItem({ id: 'w-done', name: 'Committee hearing notes', stage: 'Done', standsSaid: 'said to be done', isDone: true })];
-  const wait = aWait({ id: 'd-clerk', workItemId: 'w-b3', fromParticipantId: 'p-tunde', onLabel: 'the Clerk of the House', what: 'the second reading date', began: new Date('2027-01-05T09:00:00Z') });
+  const wait = aWait({ id: 'd-clerk', workItemId: 'w-b3', fromParticipantId: 'p-tunde', onLabel: 'the Clerk of the House', what: 'the second reading date', began: new Date('2027-01-05T09:00:00Z'), waitingSince: new Date('2027-01-05T09:00:00Z') });
   const who = new Map([['p-fatima', 'Fatima'], ['p-tunde', 'Tunde'], ['p-ada', 'Ada']]);
   const account: TheAccount = {
     ...theAccount(), items, waits: [wait],

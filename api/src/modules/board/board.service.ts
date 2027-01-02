@@ -17,7 +17,7 @@ import { thePlannedSessionsOf } from '../grounds/this-sessions-count';
 import { whatTheRecordShowsTheLead, theNewestRecordOfEachPerson } from '../patterns/what-the-record-shows-the-lead';
 import { theSituationBoard, theRelease8SituationsIsOn } from './release-8-situations';
 import { theLinesThisReaderMayRead, theReader, mayReadTheLine, EVERYBODY, THE_LEAD } from '../conversation/who-may-read-a-line';
-import { whatIsProvedOfTheLinesSaid } from '../conversation/the-lines-said';
+import { whatIsProvedOfTheLinesSaid, type ALineSaid } from '../conversation/the-lines-said';
 import { howManyReadsAreStillToCome, theAnswersStillBeingRead, theSetUpIsStillBeingRead, YOUR_READ_IS_STILL_TO_COME } from '../conversation/the-read-is-owed';
 import { whereTheTimeWent } from './the-switchboards-own-sections';
 import { theRelease4TeamsIsOn, theUnitOfATarget } from './release-4-teams';
@@ -51,7 +51,7 @@ import { theBlockers } from './the-blockers';
 import { aParticipantsOwnBoard, withoutOtherPeoplesDeals } from './a-participants-board-is-their-own';
 import { theBoardForThisKind } from './each-kind-gets-its-own-board';
 import { theBoardsOwnReadFor } from './the-boards-own-read';
-import { theGlanceAsThisReaderMayReadIt } from '../grounds/what-a-manager-needs-at-a-glance';
+import { theGlanceAsThisReaderMayReadIt, theGlancesDay } from '../grounds/what-a-manager-needs-at-a-glance';
 import { theNextStepTheyGave, howARecordIsKnown, theRecordsMark, whatHappensNext, type WhatComesNext } from './what-happens-next-to-a-record';
 import { theNextStepsThesePromisesEnded } from '../reports/a-promise-line-carries-how-it-ended';
 import { namesToCallAmong } from '../../common/names-that-tell-people-apart';
@@ -144,7 +144,7 @@ import {
   sectionsForARunOf,
 } from './board-families';
 import { theSentenceWhileItIsWritten, theStoryWhileItIsWritten } from '../reports/the-report-is-being-written';
-import { whenAWaitBegan } from '../grounds/when-a-wait-began';
+import { theDayInItsSentence, theDayOfAWait, whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { whoTheStoryHasNotRead } from '../reports/a-report-is-rebuilt-when-something-new-comes-in';
 import { labelsForParties, namesVisibleTo, readsWithNamesOf, eachSideGetsSomebody, plainWordsByPerson, atTheStart, withNames } from '../reports/party-labels';
 import { anAimAsASentence, yourOwnWhereYouAreTheSubject, anAimTheHolderSet, aPromiseNotAnAim } from './an-aim-is-a-sentence-about-somebody';
@@ -1525,7 +1525,7 @@ export class BoardService {
         /* No count of days (request 118, part 6): counted to the board's last change it read "2 days" beside "since 27
            September", and counted to the moment it is read it would change on opening. `sinceSays` says it. */
         daysWaiting: null,
-        sinceSays: `since ${theDayItBegan(theGlanceWait.since, recordsClock)}`,
+        ...theGlancesDay(theGlanceWait.theDayWasSaid, theDayItBegan(theGlanceWait.since, recordsClock)),
       };
     }
 
@@ -2195,7 +2195,7 @@ export class BoardService {
                 /* From the day it started, as they said it, where the record keeps it (D-315A): Pieter's wait began on 4 January, not on
                    13 January when he said so. */
                 days: wholeDaysTo(whenAWaitBegan(d as any)!, recordsClock),
-                since: whenAWaitBegan(d as any) ? theDayItBegan(whenAWaitBegan(d as any)!, recordsClock) : null,
+                ...theDayOfAWait(d as any, (x) => theDayItBegan(x, recordsClock)),
                 /* Read off their own words. Nobody has said is 'nothing', which is the truth. */
                 tried: whatTheyTried(d.triedSaid ?? ''),
                 /* And the words themselves with their day, which is all the row says of it (whatTheyTriedInFull; N4: D-02-R11-02). */
@@ -3834,8 +3834,8 @@ export class BoardService {
           glance: {
             ...out.howItIsGoing.glance,
             inTheWay: blockers.length === 0
-              ? { ...theWay, count: 0, oldest: null, daysWaiting: null, since: null, sinceSays: null }
-              : { ...theWay, count: blockers.length, ...(theWay.oldest ? {} : { oldest: oldestName || null, since: oldestListed ? begun(oldestListed) : null, sinceSays: oldestListed && begun(oldestListed) ? `since ${theDayItBegan(begun(oldestListed), new Date(begun(oldestListed)))}` : null }) },
+              ? { ...theWay, count: 0, oldest: null, daysWaiting: null, since: null, sinceSays: null, saidOnSays: null }
+              : { ...theWay, count: blockers.length, ...(theWay.oldest ? {} : { oldest: oldestName || null, since: oldestListed ? begun(oldestListed) : null, theDayWasSaid: oldestListed?.raised?.theDayWasSaid, ...theGlancesDay((oldestListed as any)?.raised?.theDayWasSaid, oldestListed && begun(oldestListed) ? theDayItBegan(begun(oldestListed), new Date(begun(oldestListed))) : null) }) },
           },
         };
       }
@@ -4589,13 +4589,13 @@ export class BoardService {
      * (what-was-said-of-a-promise.ts), kept on the promise; a line taken off the record since is not said.
      */
     const withWhatWasSaid = (commitments as ACommitment[]).map((c) => {
-      const said = String((c as any).status ?? '').toUpperCase() === 'UNKNOWN' && (c as any).saidSinceEntryId ? lines.find((l) => l.id === (c as any).saidSinceEntryId) : null;
+      const said = (c as any).saidHappened as ALineSaid | null | undefined;
       /* Cited as a person reads it, by the one owner (when-it-was-said.ts): a promise from the lead's own extra check-in by its day, never "In check-in 13"
          on a board whose header says "Check-in 1 of 11" (retest 22, D-02-R22-05). */
       const stated = teams(c.participantId, c.statedInSession);
       const saidIn = typeof stated === 'number' ? whenItWasSaid(stated, c.participantId, inTheTeamsNumbering) : null;
       const told = { ...c, saidIn, statedInSession: stated, saidAgainIn: ((c as any).saidAgainIn ?? []).map((n: number) => teams(c.participantId, n)) } as ACommitment;
-      return said ? { ...told, saidHappened: { participantId: said.participantId, text: said.text, createdAt: said.createdAt ?? null, saidWordForWord: said.saidWordForWord === true } } : told;
+      return said ? { ...told, saidHappened: { participantId: said.participantId, text: cleanText(said.text), createdAt: said.createdAt ?? null, saidWordForWord: said.saidWordForWord === true } } : told;
     });
     return { commitments: withWhatWasSaid, lines };
   }
@@ -5756,7 +5756,7 @@ export class BoardService {
     for (const w of waiting as any[]) {
       /* By name where this reader may read it, else "somebody in <the check-in>". Never an address. */
       const who = thePersonWaitingAsTheyRead(w, key, { readerIsAdmin: opts.readerIsAdmin });
-      const day = theDay(whenAWaitBegan(w as any) ?? w.createdAt);
+      const { since, told } = theDayInItsSentence(theDayOfAWait(w as any, (d) => theDayItBegan(d, clock)), who);
       /*
        * THE MANAGER'S OWN QUEUE FIRST. A manager reading a list of people who need attention while
        * being the thing several of them are waiting for is the version of this that does harm.
@@ -5767,8 +5767,9 @@ export class BoardService {
           who,
           says: `waiting on you for ${w.what}`,
           waitingDays: w.waitingDays,
-          sinceSays: day ? `since ${day}` : null,
-          sentence: `${atTheStartOfASentence(who)} has been waiting on you for ${w.what}${day ? ` since ${day}` : ''}.`,
+          sinceSays: since.trim() || null,
+          told: told.trim() || null,
+          sentence: `${atTheStartOfASentence(who)} has been waiting on you for ${w.what}${since}.${told}`,
         });
         continue;
       }
@@ -5807,11 +5808,10 @@ export class BoardService {
       /* Who it waits on is named only where the person waiting is, so a reader outside the check-in learns neither. */
       const nameIsSaid = who !== somebodyIn(w.groundLabel);
       const on = (nameIsSaid ? (w.onName ?? '').trim() : '') || (w.onLabel ?? '').trim() || null;
-      const since = day ? ` since ${day}` : '';
       const where = who === somebodyIn(w.groundLabel) || !w.groundLabel?.trim() ? '' : `, in the check-in ${w.groundLabel.trim()}`;
       const waited = w.status === DependencyStatus.BLOCKING
-        ? `${Who} says they cannot go on without ${w.what}, and has been waiting${on ? ` on ${on}` : ''} for it${since}${where}.`
-        : `${Who} has been waiting${on ? ` on ${on}` : ''} for ${w.what}${since}${where}.`;
+        ? `${Who} says they cannot go on without ${w.what}, and has been waiting${on ? ` on ${on}` : ''} for it${since}${where}.${told}`
+        : `${Who} has been waiting${on ? ` on ${on}` : ''} for ${w.what}${since}${where}.${told}`;
       const raised = [
         theySaidSo ? 'They have said they took it higher.' : null,
         groundworkRaisedIt
@@ -5823,7 +5823,8 @@ export class BoardService {
         who,
         says: `waiting${on ? ` on ${on}` : ''} for ${w.what}, and it has been taken further`,
         waitingDays: w.waitingDays,
-        sinceSays: day ? `since ${day}` : null,
+        sinceSays: since.trim() || null,
+        told: told.trim() || null,
         sentence: `${waited} ${raised}`,
         youRunIt: !!theReader?.runsIt,
       });

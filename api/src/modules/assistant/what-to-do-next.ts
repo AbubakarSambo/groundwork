@@ -27,7 +27,7 @@ export interface ACommitment { id: string; text: string; dueSaid: string | null;
 export interface AToDoRow { id: string; text: string; dueSaid: string | null; dueAt: Date | null; createdAt: Date }
 /** `sinceSays` is the day the wait began ("since 10 September"); `waitingDays` is for the order only. */
 /* Only the reader's own queue (WAITING_ON_YOU) is read here, on purpose; a wait taken further is "where am I needed". */
-export interface SomebodyWaiting { who: string; says: string; waitingDays: number; sinceSays?: string | null }
+export interface SomebodyWaiting { who: string; says: string; waitingDays: number; sinceSays?: string | null; /** "Femi said so on 10 September.", where nobody gave the day it began. */ told?: string | null }
 
 export const NOTHING_TO_PUT_FIRST =
   'I have nothing to put first. You have no open commitments or to-dos, and nobody is waiting on you in the record. That can also mean something has been said somewhere I cannot see.';
@@ -85,7 +85,7 @@ export function theOneToDoFirst(input: {
     first = `Start with ${w.who}.`;
     why = w.sinceSays
       ? `${who} has been ${bare(w.says)} ${bare(w.sinceSays)}. Nobody else can clear this one.`
-      : `${who} is ${bare(w.says)}. Nobody else can clear this one.`;
+      : `${who} is ${bare(w.says)}. ${w.told ? `${w.told} ` : ''}Nobody else can clear this one.`;
     source = WHAT_NEEDS_YOU_SOURCE;
   } else if (toDos.length) {
     const t = toDos[0];

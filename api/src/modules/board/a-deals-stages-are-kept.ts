@@ -33,6 +33,8 @@ export interface AStageOnRecord {
    * gave it a second reading. The account ties this line to the item (its saidSince), and every writer reads it beside the item.
    */
   from?: string;
+  /** They took back the stage before this one: it never came to that (Femi's two facilities, "paid out", then "not submitted yet"). Both stay, each with its day. */
+  tookBack?: boolean;
 }
 
 const asObject = (fields: unknown): Record<string, unknown> =>
@@ -62,7 +64,7 @@ export function theStagesKept(fields: unknown): AStageOnRecord[] {
   if (!Array.isArray(list)) return [];
   return inTheOrderTheyHappened(list
     .filter((s: any) => s && typeof s.stage === 'string' && s.stage.trim() && typeof s.on === 'string' && !Number.isNaN(new Date(s.on).getTime()))
-    .map((s: any) => ({ stage: s.stage, on: s.on, by: s.by === 'board' || s.by === 'document' ? s.by : 'check-in', ...(s.asOf ? { asOf: true } : {}), ...(typeof s.from === 'string' && s.from ? { from: s.from } : {}) })));
+    .map((s: any) => ({ stage: s.stage, on: s.on, by: s.by === 'board' || s.by === 'document' ? s.by : 'check-in', ...(s.asOf ? { asOf: true } : {}), ...(typeof s.from === 'string' && s.from ? { from: s.from } : {}), ...(s.tookBack ? { tookBack: true } : {}) })));
 }
 
 /** Where the item stands, from its stages kept; null for one kept before its stages were. */
@@ -79,6 +81,7 @@ export function withTheStageKept(
   by: AStageOnRecord['by'],
   before?: { stage: string | null | undefined; since: Date | null } | null,
   from?: string | null,
+  tookBack = false,
 ): Record<string, unknown> {
   const out = asObject(fields);
   if (!stage || !String(stage).trim()) return out;
@@ -86,7 +89,7 @@ export function withTheStageKept(
   if (!kept.length && before?.stage && String(before.stage).trim()) {
     kept.push({ stage: String(before.stage).trim(), on: (before.since ?? at).toISOString(), by: 'check-in', asOf: true });
   }
-  return { ...out, [STAGES_KEPT]: inTheOrderTheyHappened([...kept, { stage: String(stage).trim(), on: at.toISOString(), by, ...(from ? { from } : {}) }]) };
+  return { ...out, [STAGES_KEPT]: inTheOrderTheyHappened([...kept, { stage: String(stage).trim(), on: at.toISOString(), by, ...(from ? { from } : {}), ...(tookBack ? { tookBack: true } : {}) }]) };
 }
 
 /** What the deal holds that is not one of its details, kept when its details are written again. */

@@ -64,10 +64,18 @@ export interface AtAGlance {
     /** When the oldest one began, as a time, and as words: "since 28 September" (request 117, part 9). */
     since?: string | null;
     sinceSays?: string | null;
+    /** Instead of it where nobody said that day: "This was said on 28 September." */
+    saidOnSays?: string | null;
+    /** Whether somebody said that day, or it is only the day we were told (theDayOfAWait). */
+    theDayWasSaid?: boolean;
     /** Who the oldest one is waited on from, so the list can name them for a reader who may. Never the screen's to read. */
     oldestOnParticipantId?: string | null;
   };
 }
+
+/** The oldest wait's day beside the count: "since 28 September", or "This was said on 28 September." where nobody said when it began. */
+export const theGlancesDay = (theDayWasSaid: boolean | undefined, day: string | null): { sinceSays: string | null; saidOnSays: string | null } =>
+  (theDayWasSaid === false ? { sinceSays: null, saidOnSays: day && `This was said on ${day}.` } : { sinceSays: day && `since ${day}`, saidOnSays: null });
 
 export interface GlanceInput {
   roundsDone: number;
@@ -168,7 +176,7 @@ export function whatIsInTheWay(dependencies: GlanceInput['dependencies'], now: D
       : null,
     /* The day it began, which reads the same at any hour (request 117, part 9), from the one owner (whenAWaitBegan, D-315A). */
     since: began ? began.toISOString() : null,
-    sinceSays: began ? `since ${theDayInWords(began, now)}` : null,
+    ...(began ? { theDayWasSaid: !!(oldest as any).waitingSince, ...theGlancesDay(!!(oldest as any).waitingSince, theDayInWords(began, now)) } : { sinceSays: null }),
   };
 }
 

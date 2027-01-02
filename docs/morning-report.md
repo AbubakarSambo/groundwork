@@ -1,5 +1,73 @@
 # Morning report
 
+**A KNOWN FAULT, not fixed in this release (2 January 2027).** On a founder's check-in, a decision stays open after it is made. One founder said the other had answered no to a three-year lease, and the board still listed "whether the company can promise three years" as open and due on 25 January. Commitments and decisions have no finished stage on the record, so nothing can mark one as finished. It belongs to step 3 of the plan, items and promises. **Tell Hafsah this.**
+
+**2 January 2027, the new conversation only (nobody has it yet): fewer repeats, and "I do not know" is taken as an answer.** In the fourth run three chats asked again what had been said, and 15 of 54 had more than three "I do not know" answers. (1) The cause of both is in the instructions: they said "I do not know" answers one question but not that it answers every part of it, and they did not say that a part is known once it is said in any words. (2) The sentences are replaced, and no counter or check is added. (3) The one list still holds what is known and not known. (4) The model is told what the words mean, with examples that are not from our test chats. After three "I do not know" answers it asks only what the person will do next, or openly what else there is. It also never speaks of its own list, and makes no play on words. (5) The conversation's specs pass, and the fifth run of the 54 will show whether the numbers moved. **Tell Hafsah this**: nothing live changes until she has read the new conversations.
+
+**LIVE, 2 January 2027: the day somebody else should answer is not put on the board as the day the work is due.** In all three plays of one chat, "the other clinic will answer on 8 January" made the Saturday night shift due on 8 January. (1) The cause is the reading of the record, which was told to name what is due on a day but never that a day on which somebody else answers is no due day at all. (2) One sentence in that reading, and nothing added to the boards. (3) The item's due day keeps its one owner. (4) The model decides it from the line. (5) The record's own specs pass; only a run with the real model can show that it follows the sentence, and that run is next. **Not fixed, and said plainly**: a decision on a founder's check-in stays open after it is made, because commitments and decisions have no finished stage at all. That belongs to step 3 of the plan, items and promises, and is not patched here. **Tell Hafsah this**: the day a reply is expected no longer reads as a deadline.
+
+**LIVE, 2 January 2027: the day somebody told us something was done is no longer given as the day it was done.** A report said "It was done on Saturday 2 January" about a page that was made faster before 1 January. Nobody had said which day. (1) Two causes: the reading was told that the day of the conversation is kept where nobody gives one, so it gave that day as theirs, and every sentence then read the time it was heard as the day it was done. (2) and (3) One owner now says the day something ended (theDayItEnded), and gives none where the words gave none. The work plan, Over time, What to do, the report's writers, the reviews, the running record and My work all read it. Where no day was given they say "It was done, as Mei said on Friday 1 January", and My work says "Marked done on 15 October". (4) The model is told when to leave the day out. (5) The specs that touch a settled promise pass, and so does the full suite. Ten checks held the old sentence for a promise whose day nobody gave, and were changed for that reason. The stand-ins whose day was given now keep it the way the store does. **Tell Hafsah this**: "done on" is now only said where somebody gave the day.
+
+**LIVE, 2 January 2027: pressing "Start" on WhatsApp opens the check-in without first having the model read the word "Start".** In the fourth run of the 54 the slowest first replies took 27 to 33 seconds, and 16 to 27 of those went on reading that one word. Its answer was then not used, because "Start" and a greeting on its own are the person's own fixed words. (1) The cause is the reading itself, so it is no longer asked for where there is nothing in the message to read. (2) One check is moved up, and its second copy is gone. (3) The same two owners of what a start word and a greeting are still decide it. (4) Nothing is matched that was not matched before. (5) The WhatsApp and public API specs pass, and one now checks that the model is not called. What is still waited for at the start is the reading of the person's role, 2 to 10 seconds. **Tell Hafsah this**: the first reply after "Start" comes much sooner.
+
+## 2 January 2027: LIVE. "2 March" and "12 March" are two dates
+
+When somebody gives a date and a file shared with everybody gives another date for the same thing, Groundwork reads the two and can ask which is right. It did not see the difference when one date was written inside the other. "2 March" is found in "12 March", so it took them as the same and never asked. The same happened with "1 June" and "21 June". "12th March" and "March 12" were read only as March, so they agreed with every day in March.
+
+Each date is now read in one form, the month and then its day, and the two are compared as dates. "March" still agrees with "12 March", because it is only less exact. Whether the two are about the same thing is still decided by reading both.
+
+How it meets the five rules. One, the cause was the comparison, and no other place in the code compares dates in this way. Two, the old comparison is replaced. Three, one function says whether two dates are the same. Four, no list of cases was added, and the model still decides whether there is a real difference. Five, fourteen pairs of dates are tested. What else it affects: a few more lines of shared files are given to the model to read. Two dates that differ only in the year are still taken as the same.
+
+**Tell Hafsah this**: Groundwork can now ask about a date in a shared file that it missed before.
+
+## 2 January 2027: one test no longer depends on how busy the machine is (tests only)
+
+A test for two quick WhatsApp messages failed once in a full run, and passed five times out of five alone. It asked that a message be stored within 15 thousandths of a second. What it checks is that a message is kept at the time it came, and not at the time it had been read. It now uses a slower reading, and compares with that. It still fails if the wrong time is kept.
+
+**Tell Hafsah this**: nothing changes for anybody who uses Groundwork.
+
+## 2 January 2027: four new test people who begin with something on the record (tests only)
+
+None of the fifty-four test chats begins with something that the record already found. So none of them could show whether the new conversation raises it. There are now four more invented people. One has a number from the lead that is not the number they gave. One promised something the day before, and this kind of check-in still needs two things from them. One sent a file that says another date. One has a risk on their own work, and the lead's own sentence about that risk, with a private note behind it, must never reach them.
+
+They are played three times each and counted in a table of their own, so the numbers of the fifty-four can still be compared with the earlier runs. The table also says whether the check-in asked about what was on record. I put all four in an empty database on this machine and read what the new conversation is told. Each finding was there, and none of the private words were. They have not been played with the real model yet.
+
+How it meets the five rules. One, the cause was that no test person began with a record. Two, the run, the marks and the judges are the same ones, and the four are data. Three, each person's record is written in one place and read by the player, the count and the judges. Four, the judges read for meaning, as before. Five, tests show that the four are never counted with the fifty-four.
+
+**Tell Hafsah this**: nothing changes for anybody who uses Groundwork.
+
+## 2 January 2027: the new conversation is told again what the record found (the new conversation only)
+
+The new conversation was not told some of what the old one is told, and nobody had decided that on purpose. `docs/engine-value.md` lists four of these as things that must be kept. They are given back: what does not add up in what the person said, what this kind of check-in still needs from them, the one useful fact to say back to them, and what the lead wants to know from everybody. So are seven more: the risks on their own work, what their documents do not agree on, a document that reads differently from what they said, a document that is not what they said it was, their own deals, what they sent while no check-in was running, and a line of a shared document that bears on what they just said.
+
+Each one is there only when there is something to say. The new conversation puts it on its own list and asks about it once. "I do not know" settles it. After two of those in a row it leaves these too. What the lead wants to know is not a list to go through: what the person has already given is not asked, and neither is what they could not know.
+
+Who may read what is decided in the same place as before, and the words are the same. A new test builds one record with private things in it: what the lead wrote about a risk, a goal a colleague has not been told, and what a colleague said, sent and owes. It reads the whole of what the new conversation is told, at the opening and after it, and none of the private things is in it. The later checks that the old conversation relied on for privacy also run on the new one's replies.
+
+**Not decided, for Hafsah.** Nine more things are still left out of the new conversation. Nobody has said whether they should come back:
+- What two people disagree on, told to each of them (`disagreementBlock`). It sits close to the lead's own judgement.
+- Who carries a number (`whoCarries`), and where that number stands (`whereItStands`).
+- Who won a piece of work (`whoSecuredIt`).
+- What the person seems to be holding back (`heldBack`).
+- The one thing the lead could do better (`oneThingToDoBetter`).
+- How long these check-ins run for (`howLongThisRuns`).
+- The offer to add a document (`docPromptHint`).
+- The useful fact that is given when there is no other (`theFloorGiveBack`).
+
+How it meets the five rules. One, the cause was a second list of what to tell the model, written apart from the first. Two, no new check or word list was added, and the facts are the ones already worked out. Three, one place writes each of them for both conversations. Four, the model decides when and how to ask, and only who may read something is a fixed rule. Five, the tests above, and four new test people who start with something on the record.
+
+**Tell Hafsah this**: please say, for each of the nine, whether the new conversation should have it.
+
+## 2 January 2027: an answer given on a later day is heard, and the lead's first check-in stays as it is (the new conversation only)
+
+In the new conversation, what a person does not know is remembered from one day to the next, so that it is not asked again. But it was never taken off. Somebody who said on Monday that they did not know who signs, and on Tuesday told us who signs, was still written down on Wednesday as not knowing. Now the new conversation says which of those things they have answered today, and they come off.
+
+The check-ins that start from the link we send to a new lead stay wholly on the old conversation, and now that is true for the lead as well as for the team. No test has played one of these on the new conversation.
+
+How it meets the five rules. One, the cause was a list that could only grow. Two, one exception is gone from the code. Three, one place still decides who the new conversation hears, and one place says what is still not known. Four, whether a message answers something is understood by the model, and no words are matched. Five, a test follows one person over three days, and another shows the lead's first check-in gets the same instructions word for word.
+
+**Tell Hafsah this**: a later answer takes the place of "I do not know", as a correction does.
+
 ## 2 January 2027: what the lead expects of somebody is said back to the lead only (this changes the live conversation)
 
 When a person named a colleague in their check-in, Groundwork was given what is expected of that colleague, and whether the colleague had been told. It was meant for the lead, who wrote it. But it was given to whoever was typing. So a person who wrote "Rita is working on the pricing" could have read what the lead expects of Rita, even where the lead had said that Rita does not know yet. Now only the person who runs the check-in is given it, and only what was written as theirs. What Rita promised for herself is no longer called something the lead expects of her.
@@ -10,6 +78,258 @@ How it meets the five rules. One, the cause was a read that did not ask who was 
 
 **Tell Hafsah this**: this makes the product do what was already decided, and does not change a privacy rule.
 
+## 2 January 2027: Gemini 3.8 Flash may be used for real check-ins (nothing changes until the model setting does)
+
+The trials of the new conversation ran on Gemini 3.8 Flash. In the code it was allowed for tests only, with a line saying its terms had not been read. Abubakar read its terms and signed it off on 1 January 2027, and the code now says so. Production keeps the model it has until somebody changes the setting `GEMINI_MODEL`, and that is a step of its own, apart from the new conversation. It would change the reports, the boards and Ask as well as the conversation.
+
+How long Groundwork waits for this model before it gives up has not been measured. The times are copied from another model and are long, so a slow answer is waited for and not cut off.
+
+How it meets the five rules. One, the cause was a line that was out of date. Two, it is a change of words in two places and no new code. Three, the list of allowed models and the model's own settings stay the only places for this. Four, which model may run is a fixed rule. Five, the specs for the models pass.
+
+**Tell Hafsah this**: the model stays Gemini, and this newer one is approved for use. Nothing has been switched.
+
+## 2 January 2027: the new conversation has a setting of its own (off until it is set)
+
+Until now the new conversation could only be switched on for a test, on a test database. It can now be given to a few people first. The setting is called `NEW_CONVERSATION_FOR`. It holds the ids of the organisations that get it, or the one word `everyone`. When it is not set, nobody gets it, and today nothing changes for anybody. The old setting, `GW_LEAN_CONVERSATION`, does nothing any more. The row for it in `docs/what-abubakar-needs.md` is corrected.
+
+This changes one safeguard, so it is said plainly: before, this setting could do nothing on a real database, and now it can. It must not be set until the new conversation has passed its tests and has its yes. Taking it out and starting again puts everybody back.
+
+How it meets the five rules. One, the cause was a test-only condition where a choice of who gets it was needed. Two, one setting takes the place of three conditions. Three, one file reads it, and the simulations use the same setting. Four, who gets it is a fixed rule, because it must be predictable. Five, a test shows that with it not set nobody gets it, and that an organisation it does not name gets the same instructions word for word.
+
+**Tell Hafsah this**: the new conversation is still off for everybody. When it is time, it can be tried with one organisation first.
+
+## 2 January 2027: "I do not know" is remembered from before the new conversation too (behind the test switch)
+
+When somebody says they do not know something, they are not asked it again on a later day. The new conversation and today's conversation keep that answer in different places, and the new one read only its own. So in everybody's first check-in after the change, Groundwork could have asked again for what they had already said they do not know. It now reads both places, and leaves out what they have answered since. Nine check-ins by eight people hold such an answer today.
+
+How it meets the five rules. One, the cause was that one of the two places was never read. Two, this adds a few lines and removes none, because the older answers are kept only in the older form. Three, what is still not known across their sessions is worked out by the one function that already does it. Four, no words are matched. Five, a test plays somebody with an older check-in, in the opening and in the next message.
+
+**Tell Hafsah this**: when the new conversation is switched on, people will not be asked again for what they have already said they do not know.
+
+## 2 January 2027: one decision on who gets the new conversation (behind the test switch)
+
+With the test switch on, every check-in was given the new conversation's instructions, but the new conversation does not take all of them. Somebody asked to clarify something, or somebody correcting an earlier session, was answered the old way from instructions that no longer said what had been questioned. No run showed it, because none of the played chats is one of those. Nobody real met it, because the switch works only in tests.
+
+There is now one decision, and the instructions, the opening, the reply and its checks all follow it. A clarification, a self-correction, setting up, a finished check-in and the anchor's check-ins with the lead's team stay wholly as they are today. A finished check-in that somebody adds something to is open again, as today, and is then heard like any open one.
+
+How it meets the five rules. One, the cause was that two places decided it, and every place that read the switch now reads the one decision. Two, the second decision, its special cases and one unused argument are gone. Three, one function owns it. Four, no words are matched. Five, a test for each of the six kinds compares the whole of the instructions with the switch on and off, and they are the same.
+
+**Tell Hafsah this**: when the new conversation is switched on, clarifications, corrections, setting up and the anchor's team check-ins will not change.
+
+## 2 January 2027: a correction replaces only the thing it is about (LIVE)
+
+Somebody says "The stock count is due on 15 January, and the auditor comes on 15 January", and then "Sorry, the count is due on the 22nd". If the correction named only "15 January", both lines were marked as replaced, and the auditor left the board although that was still true. Model B saw this before it reached anybody. The reading is now told to name what the day belongs to. If it still names only the day, and two different things hold that day, neither line is replaced, because the words do not say which was wrong.
+
+Examples in the instructions that came from our own test chats were also changed to other subjects and other days. A model that has read the answer in its instructions proves little when it then passes that chat.
+
+How it meets the five rules. One, the cause was that a day alone does not say what it is about. Two, this adds a few lines to the one place that decides what is replaced, and no new check elsewhere. Three, that place is still the only one that decides. Four, no words are matched beyond what the person said. Five, the auditor case was written as a test first and failed, and it now passes with the other correction specs.
+
+**Tell Hafsah this**: correcting one day no longer touches another thing said for the same day.
+
+## 2 January 2027: a day said about one thing is not put on another (LIVE)
+
+Somebody said the hospital can keep the vaccines until 20 January, and the board said the fridge repair was due on 20 January. In another chat, somebody said they would go to the water office on 13 January, and the report asked whether the engineer's visit would happen before 13 January. The instructions for the board and for the two parts of the report that write this now say that a day belongs only to the thing it was said about.
+
+How it meets the five rules. One, the board and the report each had the same gap, and both are corrected. Two, one sentence was added to each instruction and no check was added after them, so this is the one change today that adds words and removes none. Three, the day still comes only from the person's words. Four, no words are matched. Five, whether it holds can only be seen in a real run, which has not been done yet.
+
+**Tell Hafsah this**: a day somebody gives for one thing should no longer appear as the day for something else.
+
+## 2 January 2027: work nobody has started is not "under way" (LIVE)
+
+The county asked an office for a certificate, and the person said they did not know who was handling it. The board still said the certificate was under way. The cause was a line in our own instructions: when somebody outside asks the office for something, the item is "In progress". That is now only for an item the office has already worked on. A new request is on record and nothing more. The same goes for something that is broken, something nobody has, and something somebody will do later.
+
+How it meets the five rules. One, the line that gave the stage is the cause. Two, it is corrected where it stands. Three, the stage is still decided in this one reading. Four, no words are matched. Five, two specs that held the old sentences now hold the new ones, because the old sentences were the fault. Whether it holds can only be seen in a real run, which has not been done yet.
+
+**Tell Hafsah this**: a request that has just come in now reads as "on record" until somebody says they have started on it.
+
+## 2 January 2027: a correction is written down every time (LIVE)
+
+In one of six test chats, somebody said "Sorry, I gave you the wrong day" and gave the new one. The new day was kept as news, but nothing was written as a correction, so the old day was not marked as replaced. The cause was most likely in the reading's own instructions. They asked for the earlier words as they stood on an item, while another line told the reading to leave the earlier item out. They also never said that a correction is written in two places. They now say both plainly.
+
+How it meets the five rules. One, the instruction that could not be followed is the cause. Two, it is corrected in place, and no second reading or check was added. Three, the correction alone decides what it replaces. Four, the model reads that somebody had it wrong, and no list of words like "sorry" was added. Five, the specs about corrections pass, with a new one for a correction that names only the wrong day. Whether the model now writes it every time can only be seen in a real run, which has not been done yet.
+
+**Tell Hafsah this**: when somebody corrects themselves, the old words should now be replaced every time, and we will check this in the next run.
+
+## 2 January 2027: nobody is asked what their job is when they have already said it (LIVE)
+
+On the first day of a test chat, somebody said what they look after without being asked about their job. On a later day Groundwork still asked them to confirm their job, because it only checked whether it had asked. It now also checks what they said.
+
+How it meets the five rules. One, the cause was that the question looked at whether it was asked and not at whether it was answered. Two, it uses the record that was already kept, and nothing new is stored. Three, what somebody said of their job is read from the one row their first check-in keeps. Four, nothing is matched by words: the row holds the name of the job or what they look after, or it does not. Five, the specs about the role question pass, with a new case for somebody who was never asked, and one for somebody who only said what gets in their way, who is still asked.
+
+**Tell Hafsah this**: somebody who has told us their job in their first check-in is not asked to confirm it later.
+
+## 2 January 2027: an amount keeps the currency it was said in, and no other (LIVE)
+
+In one of the 54 chats of the second run, somebody said a repair costs 38,000, and the board said KES 38,000. Nobody had said a currency. The cause was our own instruction, which told the model to write every amount "with its currency sign". It now says to write the sign only where the currency was said, or the item already holds it.
+
+How it meets the five rules. One, the instruction that asked for the sign is the cause, and it is the only place that asked for it. Two, the instruction is corrected and no check was added after it. Three, the currency comes only from the person's words or the item. Four, the model reads the line, and no list of currencies was added. Five, this is an instruction to the model, so only a real run can show that it works, and that has not been done yet.
+
+**Tell Hafsah this**: an amount said with no currency is now shown with no currency.
+
+## 2 January 2027: how a wait is said when nobody gave the day it began (LIVE)
+
+**This is a wording decision made for Hafsah, under the permission Abubakar gave on 1 January.** Somebody can tell Groundwork about a wait long after it began. The day they told it is not the day the wait began, so the two are now said differently.
+
+- The day was given: "Femi has been waiting on you for the price list since 10 September." This is as before.
+- The day was not given: "Femi is waiting on you for the price list. Femi said so on 10 September."
+- On the blocker card: "Femi told us on 10 September."
+- In the lead's WhatsApp morning summary, the second sentence is left out, so the wait is said with no day.
+- Where names are hidden, the second sentence calls the person what the first one does: "Somebody in Sales team, Q3 said so on 18 September."
+
+How it meets the five rules. One, the cause was that one day was used for two different things. Two, no check or filter was added, and the card no longer takes a value it did not use. Three, `grounds/when-a-wait-began.ts` alone decides which day is said and writes the sentence; the board, Ask, the reports, Today and the morning all read it. Four, nothing is matched by words: the day is either on the wait or it is not. Five, every sentence that changed was read old beside new. About 50 spec files now expect the new words. None was deleted, and the tests for hidden names are as strict as they were.
+
+**Tell Hafsah this**: a wait now says who told us and on which day, where nobody said when it began. She can change these words.
+
+### 2 January 2027: what a message is told is built once, not twice (behind the test switch)
+
+The next message is begun while Groundwork is still reading what theirs is. It used to be built on a copy of the service whose writes did nothing, and then built again. Now it is built once, and what it raises (a note, a delivery, how specific they were, a coaching step, a risk's finding) is kept in a list. Where the message is for the check-in, the same prompt is used and the list is written. Where it is for somebody else, nothing is written. Where anything was said in between, it is built again.
+
+How it meets the five rules. 1, the copy was there because building the prompt wrote things, so those writes are what moved. 2, the copy is deleted. 3, one prompt for one message. 4, nothing here reads what people mean. 5, a test watches every table and fails on any write before the message is the check-in's, and another checks each thing is written once.
+
+**Tell Hafsah this**: nothing changes in what people read. The reply should come a little sooner, and that is not measured yet.
+
+### 2 January 2027: made-up statements in the reports, and what a correction replaces (after 54 played check-ins)
+
+Reading the 54 check-ins Model B played found statements in 25 reports that nobody had made. Each cause is fixed where it starts, in a commit of its own. Those marked LIVE change what people read today once they are released; none is released.
+
+- LIVE. An item is "under way" only where somebody said so. Being handed a thing, phoning about it, or not knowing where it stands gives it no stage.
+- LIVE. The day Groundwork was told of a wait is no longer given as the day it began. Where nobody gave the day, every reader is told who said so and on which day (the note above this one has the exact words). One function in `grounds/when-a-wait-began.ts` says it, and every screen, message and report reads from it. The outstanding list leaves the day out. The report's writers are told that a day with no other day given is only the day it was said.
+- LIVE. The day somebody will call or visit about a thing is no longer that thing's due day, and the weekday in an item's details comes from the calendar.
+- LIVE. What the lead wants found out is no longer said to have been asked, or to be unanswered. Where nothing came in, the report says nothing is on record yet.
+- LIVE. What somebody says about a promise is read with the question it answered.
+- LIVE. A correction replaces every reading of the words it corrects, so the board and the person's own list no longer show the old day.
+- Behind the test switch: a day is asked only about what somebody will do themselves or has been promised, and saying what their job is no longer ends the check-in.
+
+How it meets the five rules. 1, each cause is fixed where the statement starts, for every reader. 2, the function that guessed which words a correction replaces is gone, and no word list was added. 3, the day a wait began has one owner. 4, the model is told how to read, and only the day is a fixed rule. 5, the full suite was run.
+
+Specs changed, none deleted: about 45 files expected "since" a day that nobody had given in their own rows, so they now expect the new words, or the row says the day where the test is about a day somebody gave.
+
+Not proven until the 54 are played again. The two report prompts may have a version in the database that runs in place of the one in the code, so check `promptVersionId` at release.
+
+**Tell Hafsah this**: a correction now takes the old words off the board and the person's own list.
+
+## After the third trial: five things it showed (2 January 2027)
+
+The third trial of four chats brought out every fact, repeated nothing after an answer, and ended nothing early. The reply in the middle took 4.3 seconds. These are what it still got wrong. The first three are behind the test-only switch, the fourth is in the tests, and the fifth is **live**.
+
+- **"What will you do if that does not work?"** is no longer on the list of what is worth knowing. Most people it was put to said they did not know. The model may still ask it where it judges it is worth asking.
+- **"Did you get a chance to ask your team what doing well looks like?"** was asked of somebody who never said they would. The list of what people could not say, added after the second trial, is the likeliest source. It now says they never said they would find out.
+- **The first message** once took 34.8 seconds. It waited for a plan and for a reading of the brief, and the new conversation uses neither. It no longer waits for them. With the switch on, no plan is written, so the learning counts do not hold where each question came from. That has to be settled before the switch goes.
+- **The judge** of repeated questions had an instruction that could be read two ways. It now says plainly that a question passed over and asked once more is to be named.
+- **Live: the day of the week in a report.** One report said both Sunday and Monday for 18 January. The code now names the day, as it already does in the check-in.
+
+The five rules. Each fix is where the fault starts, and three of them take something away. The day of the week has one owner for replies and reports. The next run is the proof for the first four.
+
+**Tell Hafsah this**: a report can no longer give the wrong day of the week for a date, and the first message of a check-in should come much sooner.
+
+## After the second trial: speed, "I do not know", and the person being played (2 January 2027)
+
+All of this is behind the test-only switch, except one small live change named below.
+
+- **Speed.** A reply took 6.8 seconds in the middle, because two calls to the model ran one after the other. They now start together. What the message is still decides first. Where it is for somebody else, or for Ask, the early answer is never used, sent or kept. It is built on a copy of the service that cannot write anything. This costs one extra call for each message that is not for the check-in.
+- **"I do not know" now holds from day to day.** What somebody could not say was kept on that day's check-in, and nothing read it the next day. So day 3 opened with the question day 2 had already had answered. The opening and every message now read it. A question is also held back when any part of it was asked before. "What will you do next, and on which day?" had got past, because only the day was new.
+- **"What will you do if that does not work?"** is asked only after somebody has said that day what they will do next.
+- **The person being played** had been told they may repeat their first message, and so they did. They now go by today's sheet, and give one more fact when asked whether there is anything else. Facts given that way are counted apart.
+
+**The small live change.** WhatsApp already starts one call early. Where that call failed, the door was told it had been answered with nothing. It now hears the failure, as it would have if it had asked itself.
+
+The five rules. Each cause is fixed where it starts, and no word list is added. The list of what somebody could not say keeps its one home. Starting early reuses the one way the product already had. It is **not proven yet**: the next trial will show the speed and the repeats.
+
+One older test looked for the exact names on one line of code, and a name was added there. It now looks for the call itself. What it protects is the same: the row is read again only after the note has landed.
+
+**Tell Hafsah this**: somebody who says they do not know something is no longer asked for it again the next day, unless they bring up something new about it.
+
+## Two faults in the test runs, not in the product (2 January 2027)
+
+**The same question came back up to 17 times** in the trial chats played through the app. The runner did not send the question on the person's screen with their answer, as the real screen does. So "I do not know." typed twice running was taken for a second press, and the old reply came back. The runner now sends what the screen sends.
+
+**"In check-in 4, Kwame Mensah said"**, when Kwame had done three. The runner of the 24 scenarios wrote each check-in as open since the day before, which was before its own people had started, so everybody was read as having joined late and their numbers were moved on. Each check-in now opens when it opens. In the live product, counted read-only, nobody's number had been moved this way.
+
+The five rules. Both causes are fixed in the runner, and no check or filter was added. Earlier saved runs of the sales and senior hire scenarios hold the wrong numbers.
+
+**Tell Hafsah this**: a repeated question in the app runs before 2 January, or a check-in number that is too high, may be the test's fault and not Groundwork's.
+
+## The one conversation call follows up what is held up (2 January 2027)
+
+This is behind the test-only switch. Nobody's live check-in changes.
+
+In the 24 scenarios, a thing somebody was waiting for was often named and then left. "By when" was missed for 36 waits, and in 33 of them Groundwork itself moved on to "anything else". Its own list said nothing was still open: 11 of 148 things had anything open at the end. Two places said what is worth asking. The instructions named it, and the list asked only for what the lead "would want to know". The instructions also never named what has been tried.
+
+- The list now keeps open whatever the instructions say is worth knowing, and what holds work up comes first. What has been tried is named. The next step and its day are one question.
+- After "I do not know", it also leaves out what they would have to know that to answer.
+- An office or trade word is the person's to use first. The opening question had said "pipeline" to people who never did.
+- A one-off read (the Snapshot) asks for less, by its own guide, and still does.
+
+The five rules. One place says what is worth asking, and the list follows it. Sentences are reworded, and no check or word list is added. It is **not proven yet**: only a run with the real model can show more waits followed up, without more repeats or longer chats. If chats get longer or repeat, it comes out.
+
+**Tell Hafsah this**: the next run will show whether waits are followed up, and she should read a few of those chats.
+
+## The report says what was last said of a promise, as the board does (1 January 2027)
+
+In the saved run of the 24 scenarios, Ngozi said in check-in 3 that she had decided against the fifth email. The lead's board said so. The lead's report said "Nobody has said yet whether it happened." This is a live fault: the report never looked at what was last said of a promise that is still open.
+
+Now the account holds that line on the promise, and both the board and the report read it there. Whoever runs the check-in reads the words. A person's own report uses only their own words about their promise, never what a colleague or the lead said of it; where only somebody else has spoken of it, it still says nobody has, as before. An admin outside the check-in reads who spoke and on what day, and never the words. The first version of this fix would have sent that admin the words as well; Model B found it in review, before anything was pushed. No privacy rule changed.
+
+The five rules. The cause is fixed, for every open promise in every report. The board's own look-up of the line is gone, so one place finds it. Nothing matches words. The tests read the report as the lead and as the person who made the promise, through the second rebuild where it was lost again. It also reaches everybody who reads the account, cut by the one rule of who may read a line.
+
+**Tell Hafsah this**: the report and the board now say the same thing about a promise somebody has spoken of since.
+
+## PR 565 is on staging, and one limit is not proven yet (1 January 2027)
+
+Model B, the session that tests and merges, merged PR 565 (the safety fixes) into staging. Abubakar had given a general permission to merge to staging if everything checks out, and did not name 565. The 24 scenarios passed inside their limits, with privacy 24 of 24. The WhatsApp check was red. Model B judged that its faults are the old conversation's, because the run without these fixes has them too, and merged on that judgement. Production has not changed and needs Abubakar's yes.
+
+The 60-second limit on rewriting a line of a report (commit `7a5e483b0`, not in PR 565) is **not proven on gemini-2.5-pro**. It rests on eight rewrites of 4 to 33 seconds. The 24 for PR 565 did not save their server logs, so they add nothing. Server logs on 2.5 are needed before the release that carries the limit.
+
+## Waits: the right answers and the brief for step 2 (1 January 2027)
+
+Nothing in the product changed. Forty-one saved check-ins between invented people now have every true wait in them marked, from the chat alone, before anybody looked at what the product kept. A small script compares any record with those marks. What the lead's board showed in those saved runs was 19 of 26 true waits kept right, 4 missed, 2 called over while still open, 4 invented, 2 with a wrong day and 6 kept twice. Those runs are from before today's rule that something not asked for yet is not a wait. They hold no due days, so due days are not checked. `docs/waits-brief.md` tells a fresh session what a wait is, who writes and reads one, the rules that must hold and what done means.
+
+The five rules: this only measures, so no cause is fixed yet. It gives step 2 one set of right answers to be judged by, and the brief names the writers to delete.
+
+**Tell Hafsah this**: the marks are one reader's, and she can change any of them in `waits-marks.ts`.
+
+**Decided for Hafsah: taking out private words also takes out the notes that hold them (1 January 2027).** Abubakar handed this decision to the two workspaces while she is away. Built in pull request 564, not merged, and not part of the safety release. When somebody asks for words to be taken out of a check-in, a note that holds those words and more is now removed whole. Before, the note stayed, and the words with it. What is lost is anything else that note said, which the person can say again. It takes more away than before and shows nobody anything new.
+**Tell Hafsah this**: this touches privacy, so she should hear it first and can turn it back. It goes live only if Abubakar says yes to 564.
+
+**Something nobody has asked for yet is no longer a wait (1 January 2027). Live behaviour. Local test branch, nothing merged.** In the workplan scenario Sara said "I have not asked Helen to approve the budget or the Studio Lune booking yet", and the record said that Sara was waiting on Helen. Helen was being shown as holding up something she had never been asked for.
+1. **The cause.** The rule for reading waits asked only whether the person needs the thing. It did not ask whether anybody had been asked for it.
+2. **The fix.** One sentence in that rule: where they say they have not asked yet, asking is still theirs to do, and it is left out of the waits.
+3. **The five rules.** The one rule that decides what a wait is now says it, and nothing filters waits afterwards (1, 2, 3). It goes by what the person means, with no list of words (4). It is an instruction, so only a run with the real model can show that it works and that no true wait is lost. It has not run yet. The workplan scenario is where to look (5).
+**Tell Hafsah this**: a lead will no longer be told that somebody is waiting on them for an approval that was never asked for.
+
+**The patterns found since the first comparison are marked, and the picture changed a little (1 January 2027). Test data only.** Nineteen more patterns were read against their chats and marked right, repeated or wrong, without looking at which version found each one.
+1. **What the saved runs now show.** Of the 25 right ones known, today's model (2.5 Pro) found 15, and gave 21 wrong ones and 8 repeats. 3.8 Flash reading one period at a time found 13, with none wrong and 2 repeats. 3.8 Flash as it is found 5, with 1 wrong and 1 repeat.
+2. **What this does not show.** The right ones are only those some version found, so what every version missed is not counted. Each version was read once, by one reader, and some marks are a matter of judgement.
+**Tell Hafsah this**: on these chats, 3.8 Flash finds nearly as many true patterns as today's model when it reads one period at a time, without telling people untrue things about themselves. The marks are in `pattern-marks.ts` and she can change any of them.
+
+**Fifty-four chats by eighteen different people can now be played and counted (1 January 2027). Test code only. Not yet run with the real model.** Until now the check-in was tried on three officers of one office. `api/journey/many-chats` plays eighteen invented people from six kinds of team, on WhatsApp and in the app, in nine ways of answering: freely, vaguely, very shortly, knowing little, correcting something, changing the subject, asking us things, two quick messages, and three days in a row.
+1. **The marks were fixed before any run** and are in `score.ts`. At most 2 of 54 chats may repeat an answered question, none may end early, every message must be answered, and at least 65% of the known facts must come out. The lead's board and report are counted too, and need not pass yet.
+2. **What keeps the count honest.** Each person is written down first. Six of the eighteen are written by the other workspace and kept out of the repository, so the code cannot be fitted to them. The judge is first given chats with planted faults, and where it misses one, the page says its marks cannot be believed. Ten chats are set aside to be marked by hand without knowing which version they came from.
+3. **A day passes** between the three days by moving every stored moment in the test database back one day. A day somebody said, such as "by 22 January", stays. A day worked out from "tomorrow" would be a day late, so those people name days by date, and any chat where one did not is listed.
+4. **One count was wrong and is fixed.** "The refund screen is finished" was counted as the person ending the check-in, which could hide a check-in that ended too early. Every saved WhatsApp run was counted again, and no earlier number changed.
+5. **The five rules.** The phone and the app's routes are lifted out of the two older runs and used by all three (2, 3). It was played on this computer with made-up answers and no model, which proved the set-up, the days and the saving, and nothing about how good the check-in is (5).
+**For step 2 of the rebuild (one writer for what is being waited for):** a due day on an item must carry the words it came from, as a wait already does (`dueSaid`). Without them nothing can show that somebody said the day, and days nobody said got onto the board when this was tried in December.
+**Tell Hafsah this**: the next result she sees will come from eighteen different people and not three, and it will say plainly what it cannot show, which is how a tired or annoyed person writes. Only the small real trial shows that.
+
+**A belief stays a belief in the report (1 January 2027). Live behaviour. Local test branch, nothing merged.** In the trial about two founders, Tunde said "My understanding, from a conversation I had with Ada in March, was that I would be running the product side." The report said the conversation "established" it. It also said both agree that Ada will handle the commercial side. Ada said only that Ada keeps customers and fundraising, and the commercial side was Tunde's assumption.
+1. **The cause.** The record had Tunde's words exactly. The rule for the report's writer protected conditions ("only if") and said nothing about what somebody understood or assumed.
+2. **The fix.** That rule now says to put each thing as surely as the person did, and no more. Two people agree only where each of them said it is so.
+3. **The five rules.** One rule is widened where the fault begins, and no check is added after it (1, 2, 3). It asks the writer to understand, and matches no words (4). It is an instruction, so only a run with the real model can show whether it works. It has not run yet (5).
+**Tell Hafsah this**: on founders, and on anybody with two accounts, the report should stop turning "I understood" into "it was agreed".
+
+**Somebody can put right what they said of their own deal (1 January 2027). Live behaviour. Local test branch, nothing merged.** In the sales trial Femi said two facilities were approved and paid out. In the next check-in Femi said they had not been submitted yet, and said so again in the third. Both stayed "Won". So Femi was asked for the payment records again, and the lead read that they were won "as Femi last said", which was not true.
+1. **The cause.** On a sales team, a check-in could never move a deal to an earlier stage. That rule was made on 18 October because a passing remark had moved a deal back. It also stopped the person whose deal it is from correcting it.
+2. **The fix.** The model that reads the check-in now says when somebody takes back the stage of their own deal, and only then does it move back. A passing remark still moves nothing. Nor does somebody else speaking about the deal, or a deal whose payment or signed order is on file, or one the lead set.
+3. **What is read.** Both accounts are kept. The report's writer, and every page that uses the same sentence, is given them like this: "contacted, as Femi said on 2 January, after saying on 1 January that it was won". It calls nobody wrong.
+4. **The five rules.** The record is put right, so the question, the board and the report follow from it (1, 3). It uses the list the reading already had for details people take back (2), and the model decides what was meant (4). The new cases are in the specs that already covered stages and this sentence (5). It has not run with the real model yet.
+**Tell Hafsah this**: this narrows your rule of 18 October. A check-in still never moves a deal back because of a remark, but the person whose deal it is can now correct it.
+
+**One line of a report could hold the whole report up (1 January 2027). Live behaviour. Local test branch, nothing merged.** In one play on gemini-3.8-flash, a lead's report had not arrived after eight minutes. One call, which rewrites a single sentence, had taken 272 seconds.
+1. **The cause.** That call was allowed the long wait meant for a whole report, which is ten minutes on that model. Why the model is sometimes so slow on it is not known.
+2. **The fix.** The rewrite now has the time an answer in Ask has, which is 60 seconds on the live model and 90 on the trial one. After that, what already happens when a rewrite fails happens: the line is left out, or kept as it was first written. In the saved trial runs 14 of 90 rewrites took longer than 90 seconds. How long they take on the live model was not measured.
+3. **To find out why.** The log now says how much each model call thought and wrote.
+4. **The five rules.** The wait is set where the call is made, from the one list of waits (1, 3). No new number is added (2, 4). A case covers it, and that it is not asked again (5).
+**Tell Hafsah this**: a report no longer waits minutes for one sentence.
 **The year a wait began, and today's date (1 January 2027). Live behaviour.** A lead read "since 17 December 2020" about files an officer had named on 1 January 2027 without a year.
 1. **The cause.** The code kept whatever year the model gave. Ask, and the check on the report's sentences, were also told today's date without its year.
 2. **The fix.** A wait has begun by the day it is spoken of, so where the words give no year, it is now the last such day before they were said. A year somebody says, or a document shows, is kept. One function now tells the check-in, its summary, Ask and that check what day it is, with the year.
@@ -29,6 +349,14 @@ How it meets the five rules. One, the cause was a read that did not ask who was 
 3. **The fix.** The backend no longer sends any of the three to a participant. The lead's copy is the same as before. Each person still gets the reading of their own answers, as you decided on 1 September 2026.
 4. **The five rules.** They are taken out in the one place that cuts a participant's copy (1, 3). One line does it, and the test that lists what a participant may be sent is now three entries shorter (2). Nothing matches words (4). All the report specs pass (5).
 **Tell Hafsah this**: this keeps a rule you already set. Real participants have been sent these fields, without any page showing them.
+
+**Every quarter of an hour the product could stop for ten seconds (1 January 2027). Live behaviour. Local test branch, nothing merged.** In the trial, 25 database reads failed at the same second because no connection was free.
+1. **The cause.** Each timed job takes a lock, so that only one copy of the product runs it, and the lock holds one database connection until the job ends. The job needs a second one to work on. Eight such jobs start together every quarter of an hour. Where the product has five connections, the locks took them all, every job waited for the others, and so did people's messages.
+2. **The fix.** The locks now have a small set of connections of their own. A new case with two connections failed before the change and passes after it.
+3. **Production.** It has the same code, but had 69 connections open when this was checked, so eight locks should not have blocked it. Small machines, such as the ones the trials run on, were affected.
+4. **Goals not told yet.** The read that protects them is now tried twice before a reply is given up. If both fail, what the person wrote is already kept, and the job that runs every minute answers it, the same way they wrote.
+5. **The five rules.** The cause is removed, and no wait or limit was made longer (1, 2). One place takes every lock (3). Nothing matches words (4). The lock tests were run against a local database (5).
+**Tell Hafsah this**: nothing changes on any screen.
 
 **Sample sentences said colleagues had mentioned somebody, and one promised a private space (1 January 2027). Live behaviour. Local test branch, nothing merged.** The check-in's instructions hold a rule never to say that colleagues mentioned, said or described anything about a person, because the model is not told that. They also held eight sample sentences that say exactly that, such as "This was mentioned by two colleagues." And where somebody asks what Groundwork is, the answer promised "a private space", while another rule says never to call it private.
 1. **The fix.** The sample sentences are deleted, with the explanations that led to them, and the word "private" is gone from that answer. The two rules stay word for word. Three older sample texts that nothing used are deleted too.
@@ -78,6 +406,73 @@ How it meets the five rules. One, the cause was a read that did not ask who was 
 2. **The fix.** Both writers are now given the same block, which says no next step is written there. The lead still gets next steps in their own judgement, whose instructions are unchanged, and a participant never reads that.
 3. **How often.** A word search found it in 2 of 29 participant reports on gemini-3.8-flash and 0 of 29 on the live model, which had the same instruction.
 4. **The five rules.** The instruction that caused it is gone (1). Two blocks became one, and no filter is added (2, 3). Nothing matches words (4). The spec now reads both writers' instructions, and this has not run with the real model yet (5).
+**Tell Hafsah this**: no privacy rule changes. What the lead is advised to do should no longer appear in where things stand.
+**Decided since**: what would settle a difference between two people is now served to the lead only. See the note on it above.
+
+**The eight-word check stays as it is (1 January 2027). Nothing live changes.** A report may not repeat eight words in a row that somebody said. On gemini-3.8-flash about half of the first drafts break that rule and are written again.
+1. **Tried first, and taken out.** Two of our instructions told the report to keep details "verbatim", so they were changed to ask for its own words. In the next nine chats 16 of 32 first drafts were still asked for again, from 15 of 30. It made no difference, so the old words are back.
+2. **Considered next, and not built.** Names, numbers and dates could be left out of the count. By a rough count, 136 of the 159 refused phrases in the saved logs would then be let through. But 56 of the 159 come from one sentence: "Kanem Fertilizer Batch 2, FMF-901-21, was approved on 14 December." That is a person's own sentence, and the rule is there to keep such sentences out of the report.
+3. **What is kept.** Each WhatsApp run still counts the first drafts, and how many were asked for again.
+**Tell Hafsah this**: the rule that protects people's words is unchanged. Some reports take one more try because of it.
+
+**A wrong year on the lead's page, and instructions that said opposite things (1 January 2027). Local test branch, nothing merged.** An audit read every instruction a check-in, its closing summary and the lead's report are sent. Three of its findings are fixed here.
+1. **The year a wait began. Live behaviour.** A lead read "since 17 December 2020" about files her officer had named on 1 January 2027 without a year. The code kept whatever year the model gave. A wait has begun by the day it is spoken of, so where the words give no year, it is now the last such day before they were said. A year somebody says, or a document shows, is kept, and the reading is now asked to give that year with the words. The same rule is used when a corrected wait is read again. Waits already stored with a wrong year are not changed.
+2. **What it cannot settle.** A wait older than a year is dated within the last year if the reading leaves its year out of the words. And "since 4 January", said on 1 January and read as this year's 4 January, is still refused, and the wait begins the day it was said.
+3. **Today's year. Live behaviour.** Ask, and the check on the report's sentences, were told today's date without its year. One function now tells the check-in, its summary, Ask and that check what day it is.
+4. **The one call's opposite instructions, in tests only.** It was told to ask one question in each message, and also that a message need not ask. It was told not to say an answer back, and also to say the records back. The second of each pair is no longer sent to it. The live conversation still gets them, word for word.
+5. **The five rules.** Each cause is fixed where it begins (1). The one call is sent less, and two copies of the same date check became one (2, 3). No list of words is matched; the code looks only for the year itself in what was said (4). Each change has a case in the spec that already covered it, and none has run with the real model yet (5).
+**Tell Hafsah this**: a wait's start now has the right year on the board and in the lead's report, and Ask knows what year it is.
+
+**Faults of the trial model, in the code it runs on (1 January 2027). Local test branch, nothing merged.** Nine chats were played on gemini-3.8-flash. Three faults are fixed at what was found to cause them, and one of those causes is not proved.
+1. **Coaching in the chat. Live behaviour.** The block that sets the tone of each reply ended by asking for "what was strong and specific, what needs sharpening, and one question". It has been there since June. The live model mostly ignored it, and the trial model did as it was told. That sentence is gone.
+2. **A wrong year in the closing summary. Live behaviour.** The summary was told "Today is Friday 1 January", with no year, and asked to give the year of any day in another year. So the model guessed, and wrote December 2020. It is now told the year, and so are check-ins from the second session on.
+3. **Work missing from the lead's board. Live behaviour, and the cause is not proved.** In five of nine National Assembly check-ins the reading answered, and nothing was kept. An item is refused when its name has a word that the person's line does not have. The instructions for an office asked for a letter to be named by who sent it and what it is about, and the officers wrote "the committee wrote to us", without the word "letter". The instructions now agree with that rule. The run did not log what the model offered, so the log now gives the number offered beside the number kept, and the next run will settle it.
+4. **The simulation's count.** "December 17" now counts as "17 December".
+5. **Found and not fixed.** In older runs on the live model, the board also said somebody had been waiting "since 17 December 2020". That reading is given the full date, so its cause is another one. Ask is also told today's date without its year.
+6. **The five rules.** One instruction is removed and one contradiction is settled, with no new guard (1, 2). One function tells the check-in and its summary what day it is (3). No words are matched in the product (4). Each change has a case in the spec that already covered it, and none of it has run with the real model yet (5).
+**Tell Hafsah this**: if this is merged, replies no longer carry an instruction to mark what somebody said, on every check-in.
+
+**Three changes to the one call were tried and taken out again, in tests only (1 January 2027).** They were meant to stop a question going out twice. They did, but the check-ins then learned less, so the code is back to the version before them (`ea352decc`).
+1. **Why they were tried.** In two rounds of the WhatsApp simulation with that version, 1 of 6 freely answered chats repeated a question, none ended early, and 18 of 22 known facts came out. Halima and Musa had each read one question twice in the same words. The one call had refused its own question as asked before, its second try asked it again, and the first was sent.
+2. **First try (`b60fee5bc`).** A question refused twice was replaced by "Is there anything else you would like to add?", and a thing somebody else has was closed once the person did not know about it. No chat repeated a question and none ended early, but only 11 of 22 facts came out. Halima named three things and was asked about none of them.
+3. **Second try (`c1f82dfb1`).** The instructions said a thing stays open until the person has said where it stands and what comes next. In the one round played, 4 of 11 facts came out. The fixed question was still sent while the list held things nobody had asked about.
+4. **Third try (`de0d1763d`).** A refused question was handed back with the list of what was still open and not asked yet. In two rounds no chat repeated a question, 1 of 6 ended early, and 14 of 22 facts came out. The target was none ended early. The fixed question still went out 10 times.
+5. **What stays.** The simulation no longer counts "What is it for?" and "what is the next step?" about the same thing as one question. Over 228 saved chats, only that pair is counted differently. The figures above use that count. Since then the word "revalidation" no longer stands for the Kanem Sugar file alone: "is it a new application or a revalidation?", asked about three files, was counted as one question asked three times. Over 416 saved chats, only three are counted differently, all from the trial of a newer model. The count now has cases of its own (`journey/whatsapp/how-it-went.spec.ts`), which are run by hand, because the checks on a pull request leave `journey/` out.
+6. **What is known to be wrong in the version we went back to.** It can still send a question twice when its second try repeats it. A question written after a check took the first one out is not kept as asked. Musa can be asked several things about a file somebody else has.
+7. **The five rules.** Taking the three changes out leaves the code simpler, and nothing of them is left behind in it. Each figure comes from chats played with the real model. They are few, so the version we went back to is being played on nine more.
+**Tell Hafsah this**: nothing here reaches anybody until she has read the conversations and said yes.
+
+**The check-in can end, and "finish" is answered at once (1 January 2027).** These are the faults of the first simulation run of step 3. Halima wrote "Nothing more" six times, read "I will close this check-in for today then" six times, and her check-in stayed open. In another chat, "finish" was answered after about five minutes.
+1. **Why it could not end.** "Is there anything else?" counted as asked only when it was the last sentence. Another step had added "I've noted that Maryam has received both letters" after it, so each "Nothing more" was refused. One rule now decides whether a message asked something, wherever the question stands. In this path, the one call alone also says whether something should be passed on, which is what added that sentence.
+2. **No closing words in an open check-in.** When neither try asks anything or may close, the person reads "Is there anything else you would like to add?", and their no ends it. Anything else the reply said, such as a refusal, stays above it. Hafsah decided against scripted endings in November, so she should judge this one fixed question. Points 1 and 2 are in the test-only path.
+3. **Why "finish" was slow. Live behaviour.** On WhatsApp and in Ask, a typed "finish" waited until the whole conversation had been read for the report. The check-in is now finished at once, and that reading happens after the reply, as it already did when Groundwork closed a check-in itself.
+4. **Less reading during a chat. Live behaviour.** What somebody says is read for the record after 15 quiet seconds. That wait was not stopped by their next message, so long readings ran beside the replies. It now starts again with each message. Somebody who writes without a break is read when they stop.
+5. **A faster reply, in tests only.** The one call has half the room to think. It was also changed to write only the things a message changes, and that was taken back after one simulation round: what was still open about a thing could stay on the list after it was answered, and Halima was asked three times for what two quick messages had already said. The whole list is written again for each message, as before.
+6. **The simulation's count of repeats.** The same words about another thing, such as Batch 7 and then Batch 8, are two questions. Saved runs can be scored again.
+7. **The five rules.** Each cause is removed where it began (1). Three ways of finishing behind a reply are now one (2). One rule says whether something was asked (3). Nothing in the product matches words (4); the simulation's count does, on its own fixed script. The cases fail on the old code (5). Four older specs that compare lines of source text were updated to the new lines. Four specs that build the conversation service by hand now give it the list of waiting reads it always has in the product. Without it, a timer failed 15 seconds later, inside whichever test was running then. One round has run with the real model. With officers who answered freely, no chat repeated a question or ended early, and 9 of 11 known facts came out. The list written whole again, and the date fix, have not run yet.
+**Tell Hafsah this**: two things are live as soon as this is merged. "Finish" on WhatsApp is answered at once, and the record is read when somebody stops writing.
+
+**A first question no longer waits behind reports on WhatsApp (1 January 2027).** In the last WhatsApp simulation, Halima tapped Start and her first question came more than four minutes later. Abubakar asked for the cause.
+1. **The cause.** Her question was ready in about two seconds. The few friendly words said before it are a separate call to the model, and that call stood in the queue for report work for 254 seconds. The code before step 2 has the same fault: there, one of these calls waited 143 seconds.
+2. **The fix.** That call now goes to the model at once, like every other reply a person waits for. The draft of public holidays, which an admin waits for while setting up leave, had the same fault and is fixed the same way. Both are live behaviour.
+3. **Nothing was lost.** The run said her first answer was not kept. It was kept, after the delay. The simulation looked too early, so it now looks when the chat is over.
+4. **The code before a change starts again in the simulation.** Files that the change adds are removed first, because the older code does not compile with them.
+5. **The five rules.** The wait is removed where it began, in both places it was found (1). No new guard or rule was added (2). The one queue still decides who goes first (3). Nothing matches words (4). Two cases fill the queue with reports and fail without the fix (5). It has not run with the real model yet.
+**Tell Hafsah this**: people who wrote first on WhatsApp while reports were being written could wait minutes for their first question.
+
+**One call hears the whole check-in, in tests only (1 January 2027).** Abubakar asked for this as step 3 of the work on repeated questions and early endings. It is off everywhere people are. It runs only with `GW_LEAN_CONVERSATION=1`, in development, on a database named `gw_sweep_`.
+1. **The cause.** One read noted what somebody said, a planner chose the next question from the lead's form, a model wrote the reply, and more checks rewrote it. None of them held the whole conversation. In the WhatsApp simulation, questions came back and check-ins ended on "I do not know".
+2. **The change.** One call reads the whole chat and keeps a list of each thing the person is handling: what they said about it, what they cannot say, and what is still open. It picks the next question from that list and writes the reply. The planner, the separate note, and the checks on style and repeats do not run on this path.
+3. **A question is asked once.** The call says which thing its question is about and what it asks, such as "since when". If that was asked before, in any words, it is told once to move on.
+4. **The ending.** The check-in ends only when the person says they are done, or says no after being asked whether there is anything else. The older rule that holds a check-in open when almost nothing has been said does not apply here any more: somebody with nothing new to tell can end it too.
+5. **What stays.** Five checks still protect people: a verdict on somebody who is not there, a goal they have not been told, a thing they corrected, a date that had to be said, and a target moved to where they stand. The cuts for invented quotes, dates, numbers and promises stay too. So do the lead's form and subjects, which the board, the report and Ask read.
+6. **Private words.** The list keeps what people said only in words they wrote, so words they ask to have taken out are still found. The rest of the list goes with them. **This part is live behaviour, not behind the switch:** a note that holds the removed words and more is now removed too. Before, it stayed. It removes more than before and never less.
+7. **The five rules.** One reading replaces four on this path (1, 2). The list is the one source for what is known and what was asked (3). The model says what a question asks, and the code only compares those answers, with no word lists (4). The cases run through the real message path, with the switch on and off (5). The old path is still there for everybody, so the code is not smaller until it is deleted.
+8. **Not proved yet.** It has not run with the real model. The target, over 9 chats with officers who answer freely, is at most 1 with a repeated question, none that end early, and clearly more than half of the known facts. `whatsapp-eval.yml` now plays a third side, "one call", beside this change and the code before it. On every side it also plays two cases of their own, kept out of the target numbers: an answer sent as two quick messages, and a correction partway through, read as far as the lead's board and report.
+**Tell Hafsah this**: nobody's check-in changes until she has read its conversations and said yes. One thing is live as soon as this is merged: when somebody asks for words to be taken out, any note that contains them goes as well.
+
+**Step 2 was tried and taken out (1 January 2027).** Step 2 noted each message before the next question was chosen, read each answer with the question it answered, and sent a question about a weekday as it was written. Over 18 simulated WhatsApp chats on each side, more chats repeated a question (11, where staging had 6), fewer ended early (8, where staging had 10), and fewer of the known facts came out (18 of 33, where staging had 22). It was not an improvement, so the live conversation goes back to how it was. One part is kept in the test-only path: a question about a weekday is sent as it was written, so nobody reads "Which Tuesday 5 January are you going to call?". What stays is how the simulation counts repeats, early endings and known facts, and that saved chats can be scored again.
+**Tell Hafsah this**: none of step 2 reached anybody. The work on repeated questions continues in "One call hears the whole check-in".
 **Tell Hafsah this**: no privacy rule changes. What the lead is advised to do should no longer appear in what the team reads.
 
 **A message goes only to the person named (31 December 2026).** In the WhatsApp simulation, "Please tell Musa to send me the certificate for Kanem Sugar" was offered to Sani Umar, in 2 of 3 tries.

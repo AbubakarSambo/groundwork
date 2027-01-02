@@ -50,7 +50,7 @@ describe('the board, as each reader reads it', () => {
     expect(b).toMatch(/Kwame Mensah is waiting for the tax view, and nobody has been named to provide it\./);
     expect(b).not.toMatch(/for \\"the tax view\\"/);
     expect(b).toMatch(/What has been tried to get the tax view, which Kwame Mensah is waiting for\?/);
-    expect(b).toMatch(/Kwame Mensah has been waiting for the tax view since 29 September/);
+    expect(b).toMatch(/Kwame Mensah has been waiting for the tax view\. Kwame Mensah said so on 29 September/);
   });
   it('the person waiting reads it as you', async () => {
     const b = JSON.stringify(await boardAs(S, ...KWAME));

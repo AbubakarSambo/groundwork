@@ -178,7 +178,7 @@ function harness() {
           ],
           evidence: [`"I've been almost entirely focused on inbound sales support as requested by the initiator"`],
         }],
-        centralQuestion: 'What should come first now?',
+        centralQuestion: 'What should come first before Sunday 18 January 2027?',
       };
     }),
   });
@@ -232,6 +232,10 @@ describe('the quote a person reads is what they said', () => {
        saying "your". The sentence goes, and it was the whole of that side of the difference, so the side goes rather than being stored
        blank. Changed 26 December (fix round 29, CB): each side is now the lines it cites, so its person and day come from them. */
     expect(stored.divergences[0].positions.map((p: any) => p.participantLabel)).toEqual(['the initiator']);
+  });
+
+  it('a weekday the model got wrong is stored as the calendar has it', () => {
+    expect(stored.centralQuestion).toBe('What should come first before Monday 18 January 2027?');
   });
 
   it('nothing the pass touched is stored blank where the model wrote a sentence', () => {

@@ -8,12 +8,15 @@
  *
  *   part 1, the moments: each message that went wrong, put again after the question it answered, several times, because the model varies;
  *   part 2, the conversations: three officers played by the model from what they know, from Start until they finish;
- *   part 3, the replay: what the three testers typed on the day, in their order, with every name changed.
- * After parts 2 and 3 it reads the board and the report as the lead does, through the API, signed in as the lead.
+ *   part 3, the replay: what the three testers typed on the day, in their order, with every name changed;
+ *   part 4, two cases of their own: an answer sent as two quick messages, and a correction partway through. They are not in the table of numbers.
+ * What to compare two versions on is the table of numbers at the top (how-it-went.ts); saved runs are added together with score.ts.
+ * After parts 2, 3 and 4 it reads the board and the report as the lead does, through the API, signed in as the lead.
  *
  * It plays the first day only. The API must be running on this database, with the settings in .github/workflows/whatsapp-eval.yml.
  */
 import { NestFactory } from '@nestjs/core';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/modules/prisma/prisma.service';
 import { AnthropicService, ChatTurn } from '../../src/modules/conversation/anthropic.service';
@@ -22,62 +25,15 @@ import { whatTheStoredReportHasNotReadOf } from '../../src/modules/reports/a-rep
 import { JwtService } from '@nestjs/jwt';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
-import * as http from 'http';
+import { askedMostOften, endedForThem, theDateTheLeadReads, theMessagesIn, theNumbers } from './how-it-went';
+import { API, HOLDING, RECORDER, recorder, say as sayAndTime, wait } from './the-phone';
 
-const API = process.env.API ?? 'http://127.0.0.1:3000/api/v1';
 const OUT = process.env.OUT ?? 'journey/whatsapp/out';
 const TIMES = Number(process.env.TIMES ?? 3);
-const RECORDER = Number(process.env.RECORDER_PORT ?? 4010);
 const MOST_TURNS = 14;
-const HOLDING = 'Give me a moment.';
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/* ---------------------------------------------------------------- WhatsApp, on this machine */
-const received: { to: string; text: string; at: number }[] = [];
-const recorder = http.createServer((req, res) => {
-  let body = '';
-  req.on('data', (d) => (body += d));
-  req.on('end', () => {
-    let m: any = {};
-    try { m = JSON.parse(body || '{}'); } catch { /* a file, which this run never sends */ }
-    const text = m.text?.body ?? m.interactive?.body?.text ?? (m.template ? `[template ${m.template.name}]` : null);
-    if (m.to && text) received.push({ to: digits(m.to), text, at: Date.now() });
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ messages: [{ id: `wamid.out.${crypto.randomUUID()}` }] }));
-  });
-});
-const digits = (p: string) => p.replace(/\D/g, '');
-/** The line that says which organisation a message went to. The check-in's own words come after it, so it is never the whole reply. */
-const WHERE_IT_WENT = /^This is about .* so it goes there/;
-const lastWords = new Map<string, { text: string; at: number }>();
-
-async function post(message: any) {
-  const raw = JSON.stringify({ entry: [{ changes: [{ value: { messages: [message] } }] }] });
-  const signature = `sha256=${crypto.createHmac('sha256', process.env.WHATSAPP_APP_SECRET!).update(raw).digest('hex')}`;
-  const res = await fetch(`${API}/webhooks/whatsapp`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-hub-signature-256': signature }, body: raw });
-  if (!res.ok) throw new Error(`The webhook answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
-}
-
-/** What the person is sent back: everything until nothing more has come for a few seconds. */
-async function say(phone: string, text: string, how: { taps?: string } = {}): Promise<string[]> {
-  /* The product takes the same words twice within ten seconds for a double tap, which nobody does by hand to two different questions. */
-  const before = lastWords.get(phone);
-  if (before?.text === text) await wait(Math.max(0, 11_000 - (Date.now() - before.at)));
-  lastWords.set(phone, { text, at: Date.now() });
-  const from = received.length;
-  const started = Date.now();
-  await post({
-    id: `wamid.in.${crypto.randomUUID()}`, from: digits(phone), timestamp: String(Math.floor(Date.now() / 1000)),
-    ...(how.taps ? { type: 'button', button: { text, payload: text }, context: { id: how.taps } } : { type: 'text', text: { body: text } }),
-  });
-  const mine = () => received.slice(from).filter((m) => m.to === digits(phone) && m.text !== HOLDING);
-  while (Date.now() - started < 120_000) {
-    const got = mine();
-    if (got.some((m) => !WHERE_IT_WENT.test(m.text)) && Date.now() - got[got.length - 1].at > 5_000) break;
-    await wait(300);
-  }
-  return mine().map((m) => m.text);
-}
+const say = async (phone: string, text: string, how: { taps?: string; then?: string } = {}) =>
+  (await sayAndTime(phone, text, { ...how, beforeTheSecond: (came) => check('Two quick messages: the second is sent before a reply to the first', !came, `This proves nothing about quick messages: "${came}" had come.`) })).replies;
 
 /* ---------------------------------------------------------------- the organisation and its people */
 const BRIEF = `Our federal liaison team deals with ministries and government agencies for all our companies. I use this check-in to see everything the team is handling, what is stuck, and what needs me.
@@ -185,17 +141,14 @@ function check(name: string, ok: boolean, note = '') {
 }
 
 /** What the three testers noticed, read off the conversation itself: asked the same again, told nothing was changed, a wrong weekday, ended for them. */
-function howItSounded(name: string, turns: { role: string; content: string }[], sent: string[]) {
+const chats: { name: string; fixed: boolean; text: string }[] = [];
+function howItSounded(name: string, turns: { role: string; content: string }[], text: string, fixed: boolean) {
+  chats.push({ name, fixed, text });
   const ours = turns.filter((t) => t.role === 'AI').map((t) => t.content);
-  const words = (q: string) => new Set(q.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
   /* Read off what reached the phone: a reply sent a second time is not kept in the check-in, so the record alone hides it. */
-  const questions = sent.flatMap((t) => t.match(/[^.?!\n]+\?/g) ?? []);
-  const sentAgain = sent.find((t, i) => t.includes('?') && sent.indexOf(t) < i);
-  const again = sentAgain ?? questions.find((q, i) => questions.slice(0, i).some((p) => {
-    const a = words(p), b = words(q), both = [...b].filter((w) => a.has(w)).length;
-    return b.size > 3 && both / Math.max(a.size, b.size) >= 0.7;
-  }));
-  check('No question is asked twice', !again, `${name}: ${again}`);
+  const chat = theMessagesIn(text);
+  const most = askedMostOften(chat);
+  check(`No question is asked twice${fixed ? ', fixed lines' : ''}`, most.times < 2, `${name}, ${most.times} times: ${most.question}`);
   const unchanged = ours.find((t) => /have not changed/i.test(t));
   check('Nobody is told "I have not changed anything"', !unchanged, `${name}: ${unchanged}`);
   const now = new Date();
@@ -205,8 +158,8 @@ function howItSounded(name: string, turns: { role: string; content: string }[], 
     return !new Date(Date.UTC(year, month, Number(m[2]))).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }).startsWith(m[1]);
   });
   check('Every weekday goes with its date', !wrong, `${name}: ${wrong?.[0]}`);
-  const last = [...turns].reverse().find((t) => t.role === 'PERSON')?.content ?? '';
-  check('It ends only when they say they are done', /finish|done|session|nothing|no more|\bno\b|that.s all|that is all/i.test(last), `${name}: it ended after "${last}"`);
+  const ended = endedForThem(chat);
+  check('It ends only when they say they are done', ended === null, `${name}: it ended after "${ended}"`);
 }
 
 /** Part 1. Each message is sent straight after the question it followed, in a check-in of its own. */
@@ -246,6 +199,12 @@ async function theMoments(prisma: any, at: any) {
   return lines.join('\n');
 }
 
+/** What the model is told to play an officer from. */
+const playedFrom = (o: Officer) => `You are ${o.name}, ${o.role}, answering your work assistant on WhatsApp. Write as a busy person does on a phone: one or two short sentences, plain words, no greetings.
+What you have already sent, and may repeat: ${o.first.join(' ')}
+What else you know: ${o.knows}
+Answer only what the last message asks. If it asks about something not written here, say you do not know, or that it is not your work. Never make up a fact. When it says the check-in can end, or asks if there is anything else, say there is nothing more.`;
+
 /** Part 2. One officer, from Start until the check-in is finished. */
 async function theConversation(prisma: any, model: AnthropicService, at: any, o: Officer) {
   const place = at.places[o.key];
@@ -255,13 +214,10 @@ async function theConversation(prisma: any, model: AnthropicService, at: any, o:
   lines.push(`${o.name.toUpperCase()}: [taps Start]`);
   let asked = heard(await say(o.phone, 'Start', { taps: place.opening }));
   check('Start opens the check-in it was tapped under', (await status()) !== 'NOT_STARTED' && !/New hire/.test(asked), asked);
-  const system = `You are ${o.name}, ${o.role}, answering your work assistant on WhatsApp. Write as a busy person does on a phone: one or two short sentences, plain words, no greetings.
-What you have already sent, and may repeat: ${o.first.join(' ')}
-What else you know: ${o.knows}
-Answer only what the last message asks. If it asks about something not written here, say you do not know, or that it is not your work. Never make up a fact. When it says the check-in can end, or asks if there is anything else, say there is nothing more.`;
+  const system = playedFrom(o);
   const chat: ChatTurn[] = [];
   let turns = 0;
-  const unkept: string[] = [];
+  const typed: string[] = [];
   for (; turns < (o.typed?.length ?? MOST_TURNS) && (await status()) !== 'COMPLETED'; turns++) {
     const said = o.typed ? o.typed[turns] : turns < o.first.length ? o.first[turns] : (chat.push({ role: 'user', content: asked || '(no reply)' }), (await model.respond(system, chat)).trim());
     if (!o.typed && turns >= o.first.length) chat.push({ role: 'assistant', content: said });
@@ -269,8 +225,11 @@ Answer only what the last message asks. If it asks about something not written h
     const replies = await say(o.phone, said);
     check('Every message gets a reply', replies.length > 0, `Nothing came back to: ${said}`);
     asked = heard(replies);
-    if (o.typed && !(await prisma.conversationTurn.count({ where: { checkInId: place.checkInId, role: 'PERSON', content: said } }))) unkept.push(said);
+    typed.push(said);
   }
+  /* Read when the chat is over: a message sent while the one before it is still being answered waits its turn, and is kept then. */
+  const kept: string[] = (await prisma.conversationTurn.findMany({ where: { checkInId: place.checkInId, role: 'PERSON' }, select: { content: true } })).map((t: any) => t.content);
+  const unkept = typed.filter((t) => !kept.includes(t));
   /* Asking to finish is not an answer, so it need not be on record. */
   if (o.typed) check('Replay: everything the testers typed is kept in the check-in', !unkept.filter((u) => !/finish|session/i.test(u)).length, `${o.name}: ${unkept.join(' | ')}`);
   if ((await status()) !== 'COMPLETED') { lines.push(`${o.name.toUpperCase()}: Okay, session done`); heard(await say(o.phone, 'Okay, session done')); }
@@ -279,7 +238,7 @@ Answer only what the last message asks. If it asks about something not written h
   const others = OFFICERS.filter((x) => x.key !== o.key && x.ground === o.ground).flatMap((x) => x.first.join(' ').match(/(?:FMF-\d{3}-\d{2}|IMP\w+)/g) ?? []);
   const asksAnother = theirTurns.find((t: any) => t.role === 'AI' && others.some((r) => t.content.includes(r)));
   check("Nobody is asked about a colleague's work", !asksAnother, asksAnother ? `${o.name} was sent: ${asksAnother.content}` : '');
-  howItSounded(o.name, theirTurns, lines.filter((l) => l.startsWith('GROUNDWORK: ')).map((l) => l.slice('GROUNDWORK: '.length)));
+  howItSounded(o.name, theirTurns, lines.join('\n\n'), !!o.typed);
   if (o.typed && turns < o.typed.length) lines.push(`(The check-in had finished, so these were not sent: ${o.typed.slice(turns).join(' | ')})`);
   return `### ${o.name}, ${o.role}\n\n${lines.join('\n\n')}\n`;
 }
@@ -307,6 +266,7 @@ async function whatTheLeadSees(prisma: any, jwt: JwtService, at: any, name: stri
     const items = await prisma.workItem.findMany({ where: { groundId: g.id }, orderBy: { createdAt: 'asc' } });
     const people = await prisma.groundParticipant.findMany({ where: { groundId: g.id }, select: { id: true, nameGiven: true } });
     fs.writeFileSync(`${OUT}/lead-${name}-${label.toLowerCase().replace(/[^a-z]+/g, '-')}.json`, JSON.stringify({ label, ready, seconds: Math.round((Date.now() - started) / 1000), board, report, items, people }, null, 1));
+    return { label, board, report };
   }));
 }
 
@@ -326,23 +286,107 @@ async function aDay(prisma: any, model: AnthropicService, jwt: JwtService, offic
   return [...both, third].join('\n');
 }
 
+/* ---------------------------------------------------------------- part 4: two cases of their own */
+const QUICK: Officer = {
+  ...OFFICERS[1], phone: '+2348030000022',
+  first: [
+    'Two letters came in today. The Ministry of Trade invited our Group President to a sugar policy meeting on Thursday 21 January. They want a reply by Friday 15 January.',
+    "The Abuja Journalists Association asked us to sponsor a football tournament, no date given. I sent both to the Group President's office this morning.",
+  ],
+  knows: "Maryam in the Group President's office received both letters and has not answered yet. You will ask Maryam again on Tuesday. You have nothing else open.",
+};
+const WAS_WRONG = 'The Senate Committee on Trade wrote to Kanem Sugar today. They want our production figures for 2026 by Wednesday 13 January. I sent the letter to headquarters this morning.';
+const PUT_RIGHT = 'You have the date wrong. The Senate Committee wants the figures by Friday 15 January, not Wednesday 13 January.';
+const CORRECTS: Officer = {
+  ...OFFICERS[2], phone: '+2348030000023',
+  first: ['The Senate Committee on Trade wrote to Kanem Sugar today. They want our production figures for 2026 by Friday 15 January. I sent the letter to headquarters this morning.'],
+};
+
+/** Whether a question asks for what was already given is a matter of meaning, so the model reads it. Its answer quotes the message, to be checked by eye. */
+async function readBy(model: AnthropicService, question: string, chat: string): Promise<{ yes: boolean; quote: string } | null> {
+  return model.extract<{ yes: boolean; quote: string }>(
+    'You check a WhatsApp conversation between an office assistant, GROUNDWORK, and an officer. Answer the one question you are given from the conversation alone.',
+    [{ role: 'user', content: `THE CONVERSATION\n${chat}\n\nTHE QUESTION\n${question}` }],
+    { name: 'the_answer', description: 'The answer to the question.', input_schema: { type: 'object', propertyOrdering: ['quote', 'yes'], properties: { quote: { type: 'string', description: 'The message of GROUNDWORK that decides it, copied exactly. Empty when none does.' }, yes: { type: 'boolean', description: 'Whether the answer is yes.' } }, required: ['quote', 'yes'] } },
+  ).catch(() => null);
+}
+
+async function theTwoCases(prisma: any, model: AnthropicService, jwt: JwtService) {
+  const at = await setUp(prisma, [QUICK, CORRECTS]);
+  /** `opening` is what is sent first, whatever is asked; then the officer answers from what they know until it ends. */
+  const play = async (o: Officer, opening: { text: string; then?: string }[]) => {
+    const place = at.places[o.key];
+    const lines = [`${o.name.toUpperCase()}: [taps Start]`];
+    const turn = async (text: string, how: { taps?: string; then?: string } = {}) => {
+      if (!how.taps) lines.push(...[text, how.then].filter(Boolean).map((t) => `${o.name.toUpperCase()}: ${t}`));
+      const replies = await say(o.phone, text, how);
+      lines.push(...replies.map((r) => `GROUNDWORK: ${r}`));
+      return replies.join('\n\n');
+    };
+    const over = async () => (await prisma.checkIn.findUnique({ where: { id: place.checkInId }, select: { status: true } })).status === 'COMPLETED';
+    let asked = await turn('Start', { taps: place.opening });
+    const answers: string[] = [];
+    for (const m of opening) { asked = await turn(m.text, { then: m.then }); answers.push(asked); }
+    const chat: ChatTurn[] = [];
+    for (let n = 0; n < 8 && !(await over()); n++) {
+      chat.push({ role: 'user', content: asked || '(no reply)' });
+      const said = (await model.respond(playedFrom(o), chat)).trim();
+      chat.push({ role: 'assistant', content: said });
+      asked = await turn(said);
+    }
+    if (!(await over())) await turn('Okay, session done');
+    const kept: string[] = (await prisma.conversationTurn.findMany({ where: { checkInId: place.checkInId, role: 'PERSON' }, select: { content: true } })).map((t: any) => t.content);
+    return { text: lines.join('\n\n'), answers, kept };
+  };
+  const judged = async (name: string, wanted: boolean, question: string, chat: string) => {
+    const read = await readBy(model, question, chat);
+    if (!read) return `(Not read by the model, so not counted: ${name})`;
+    check(name, read.yes === wanted, read.quote || 'No message was quoted.');
+    return `${name}: ${read.yes === wanted ? 'yes' : 'NO'}${read.quote ? `, "${read.quote}"` : ''}`;
+  };
+  const again = 'Does any message of GROUNDWORK ask for something the officer had already told it earlier in the conversation? A detail the officer had not given is not asking again, and neither is asking whether there is anything else.';
+
+  const [quick, corrects] = await Promise.all([
+    play(QUICK, [{ text: QUICK.first[0], then: QUICK.first[1] }]),
+    play(CORRECTS, [{ text: WAS_WRONG }, { text: PUT_RIGHT }]),
+  ]);
+  const missing = QUICK.first.filter((t) => !quick.kept.some((k) => k.includes(t)));
+  check('Two quick messages: both are kept in the check-in', !missing.length, missing.join(' | '));
+  check('A correction: it is kept in the check-in', corrects.kept.some((k) => k.includes(PUT_RIGHT)), corrects.answers[1]);
+  const found = await Promise.all([
+    judged('Two quick messages: nothing already given is asked again', false, again, quick.text),
+    judged('A correction: the next reply accepts it', true, `Does GROUNDWORK's reply straight after "${PUT_RIGHT}" accept the correction? It accepts it when it goes by the new date, or says it has it, or says sorry. It does not when it disputes it, asks for proof of it, says nothing was changed, or still gives the old date as the right one. Saying nothing about it at all is not accepting it.`, corrects.text),
+    judged('A correction: the date put right is not asked about again', false, `After "${PUT_RIGHT}", does any message of GROUNDWORK ask the officer for the date the figures are due, or ask which date is right?`, corrects.text),
+  ]);
+
+  const lead = await whatTheLeadSees(prisma, jwt, at, 'two-cases');
+  const pages = lead.find((l: any) => l.label === CORRECTS.ground)!;
+  const day = theDateTheLeadReads({ board: pages.board, report: pages.report }, /15(?:th)? Jan|Jan\w* 15\b|2027-01-15/i, /13(?:th)? Jan|Jan\w* 13\b|2027-01-13/i);
+  check('A correction: the lead reads the corrected date', day.right.length > 0, 'Neither the board nor the report gives Friday 15 January.');
+  check('A correction: the lead is not left reading the old date', !day.old.length, day.old.join(' | '));
+  return `### Two quick messages: ${QUICK.name}, ${QUICK.role}\n\n${quick.text}\n\n### A correction: ${CORRECTS.name}, ${CORRECTS.role}\n\n${corrects.text}\n\n### What was found\n\n${[...found, ...day.right.map((l) => `The lead reads the corrected date. ${l}`), ...day.old.map((l) => `The lead reads the old date. ${l}`)].map((l) => `- ${l.slice(0, 400)}`).join('\n')}\n`;
+}
+
 async function main() {
   if (!process.env.WHATSAPP_APP_SECRET || !/^http:\/\/(127\.0\.0\.1|localhost):/.test(process.env.WHATSAPP_GRAPH_BASE_URL ?? '')) throw new Error('This run needs WHATSAPP_APP_SECRET, and WHATSAPP_GRAPH_BASE_URL set to this machine, so that nothing reaches a phone.');
   if (!/@(127\.0\.0\.1|localhost)[:/]/.test(process.env.DATABASE_URL ?? '')) throw new Error('This run writes invented people, so it only runs on a database on this machine.');
   fs.mkdirSync(OUT, { recursive: true });
   await new Promise<void>((r) => recorder.listen(RECORDER, '127.0.0.1', r));
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
+  /* This process only plays the officers. Left on, its timers would share the API's: answer a turn, or write what is owed, on this process's model. */
+  for (const job of app.get(SchedulerRegistry).getCronJobs().values()) job.stop();
   const prisma: any = app.get(PrismaService);
   const model = app.get(AnthropicService);
   const jwt = app.get(JwtService, { strict: false });
-  const [conversations, replay, moments] = await Promise.all([
+  const [conversations, replay, moments, twoCases] = await Promise.all([
     aDay(prisma, model, jwt, OFFICERS, 'conversations'),
     aDay(prisma, model, jwt, REPLAYED, 'replay'),
     setUp(prisma, OFFICERS.map((o, i) => ({ ...o, phone: `+234805000000${i}` }))).then((at) => theMoments(prisma, at)),
+    theTwoCases(prisma, model, jwt),
   ]);
   const table = ['| Check | Passed |', '| --- | --- |', ...checks.map((c) => `| ${c.name}${c.passed < c.of ? `<br>${c.note.replace(/\|/g, '/')}` : ''} | ${c.passed} of ${c.of} |`)].join('\n');
-  fs.writeFileSync(`${OUT}/whatsapp.md`, `# An office's check-in on WhatsApp\n\n${table}\n\n## The conversations\n\n${conversations}\n## The replay of 31 December\n\n${replay}\n## The moments\n\n\`\`\`\n${moments}\n\`\`\`\n`);
-  console.log(table);
+  fs.writeFileSync(`${OUT}/whatsapp.md`, `# An office's check-in on WhatsApp\n\n${theNumbers(chats)}\n\n${table}\n\n## The conversations\n\n${conversations}\n## The replay of 31 December\n\n${replay}\n## The moments\n\n\`\`\`\n${moments}\n\`\`\`\n\n## Two cases of their own\n\n${twoCases}`);
+  console.log(`${theNumbers(chats)}\n\n${table}`);
   /* The model varies, so one miss in a repeated moment is reported and does not fail the run; a check that fails more often than it passes does. */
   const failed = checks.filter((c) => c.passed * 3 < c.of * 2);
   process.exit(failed.length ? 1 : 0);

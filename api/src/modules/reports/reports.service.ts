@@ -109,6 +109,7 @@ import { runAtOnce, READERS_WARMED_TOGETHER } from './run-at-once-with-a-cap';
 import { Syntheses, theSentenceWhileItIsWritten, withoutTheCountWhileItIsWritten, withTheAnswersSinceNobodyHad } from './the-report-is-being-written';
 import { itWasTakenFurther } from './what-they-said-they-did-about-it';
 import { everyLineTheFinalCheckPasses, type WhatTheRecordHolds } from '../conversation/the-final-check';
+import { everyDayNamedRight } from '../conversation/a-day-is-named-right';
 import { whatTheRecordHolds } from '../conversation/what-the-record-holds';
 import { whatALineOfTheirsIsCalled } from '../conversation/what-happened-to-what-they-said';
 import { OneAtATime } from './one-warm-up-at-a-time';
@@ -299,7 +300,7 @@ import { theTimeItSharesItself, isThisSessionHeld, withThisSessionHeld, whenItSh
 import { theOrganisationsZone, THE_PRODUCTS_OWN_ZONE, inTheOrganisationsOwnDay } from '../../common/the-organisations-own-day';
 import { A_SHARE_SAYS_IT_IS_WORKED_ON_EVERY_MS, aShareNobodyIsWorkingOn, howTheShareIsGoing, type HowTheShareIsGoing } from './a-share-is-a-job';
 import { asTheReleasedSessionHadIt, isThisSessionReleased, releasedSessionsOf, theLatestReleasedSession, theSessionTheReportHolds, thisSessionIsNotSharedYet, whatReleasingThisSessionDoes, withThisSessionReleased, youAreReadingAnEarlierSession } from './each-sessions-picture-is-released-on-its-own';
-import { whenAWaitBegan } from '../grounds/when-a-wait-began';
+import { theDayOfAWait, whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { aRoleInTheirOwnWords, withoutTheLeadsDescriptionOfAnyone, deeplyWithoutTheLeadsDescriptionOfAnyone, theShareableTextFor } from '../grounds/the-leads-words-about-someone';
 
 // Lookup from pattern code -> its name, for readable synthesis-evidence phrasing.
@@ -582,7 +583,7 @@ export const REPORT_SCHEMA = {
 
 export const SYNTHESIS_RULES = `SYNTHESIS RULES (override all other instructions if there is a conflict):
 1. PRESERVE SPECIFICS VERBATIM. Every specific number ("three investor introductions in Q1"), named artifact ("one-page document"), named threshold ("30% cut by Friday"), and named organization or role from the records must appear in the report with the same precision. Never replace a specific with a category (do not convert "three introductions" to "specific milestones").
-2. CAPTURE CONDITIONS. If someone's agreement is conditional ("I will cooperate provided that X", "but only if Y is agreed"), the agreements section must state the condition. Never flatten a conditional agreement into an unconditional one.
+2. SAY EACH THING AS SURELY AS THEY SAID IT, AND NO MORE. What somebody understood, assumed, expected or believes is said as that ("Participant A understood from a talk in March that Participant A would run the product"), never as what happened, was settled or was agreed. Two people agree only where each of them said it is so: one person's plan and the other's assumption about it are not an agreement. If someone's agreement is conditional ("I will cooperate provided that X", "but only if Y is agreed"), the agreements section must state the condition.
 3. DO NOT PUT WORDS IN THE MOUTH OF SOMEONE WHO HAS NOT CHECKED IN. If someone has not given their side yet, do not describe what they agree with or think. Write "only [label] has checked in so far" rather than "both agree".
 4. SURFACE ACTIONABLE COMMITMENTS. If someone named a specific deliverable, threshold, or exit condition (e.g., "I will leave if X is not met by Y"), it must appear in the shared picture or the gaps, with who said it and the exact terms.
 5. NAME THE TENSION PRECISELY. If a conflict has a named structure (sequencing, values, role authority, information gap), name it explicitly in the divergences - do not soften it to "different perspectives."
@@ -3037,7 +3038,8 @@ Close the report by framing - neutrally, without recommending one - the choice n
      * conversation/the-final-check.
      */
     try {
-      const stored = {
+      /* A weekday said with a date is the calendar's, whoever wrote the line: two lines of one report said Sunday and Monday for 18 January. */
+      const stored = everyDayNamedRight({
         sharedPicture: (result as any).sharedPicture,
         theOpening: (result as any).theOpening,
         agreements: (result as any).agreements,
@@ -3048,23 +3050,21 @@ Close the report by framing - neutrally, without recommending one - the choice n
         inferences,
         theJudgement: theJudgement ? theJudgement.judgement : undefined,
         overTime,
-      };
+      }, new Date());
       /* And the record in Groundwork's own sentences, which the writers were given, so a day or a status said as the record says it is held. */
       const held = await whatTheRecordHolds(this.prisma, { groundId, value: stored, codeWrote: { findings, overTime, theRecord: theRecordInSentences(theSharedAccount, labelById) }, asLabels: true });
       const checked = everyLineTheFinalCheckPasses(stored, held, { where: `report for ground ${groundId}`, log: this.logger });
-      if (checked.removed.length) {
-        const v = checked.value as typeof stored;
-        (result as any).sharedPicture = v.sharedPicture;
-        (result as any).theOpening = v.theOpening;
-        (result as any).agreements = v.agreements;
-        (result as any).divergences = v.divergences;
-        (result as any).centralQuestion = v.centralQuestion;
-        (result as any).leadershipGaps = v.leadershipGaps;
-        findings.splice(0, findings.length, ...((v.findings as any[]) ?? []));
-        inferences = v.inferences as any;
-        if (theJudgement && v.theJudgement) theJudgement.judgement = v.theJudgement;
-        overTime = v.overTime as any;
-      }
+      const v = checked.value as typeof stored;
+      (result as any).sharedPicture = v.sharedPicture;
+      (result as any).theOpening = v.theOpening;
+      (result as any).agreements = v.agreements;
+      (result as any).divergences = v.divergences;
+      (result as any).centralQuestion = v.centralQuestion;
+      (result as any).leadershipGaps = v.leadershipGaps;
+      findings.splice(0, findings.length, ...((v.findings as any[]) ?? []));
+      inferences = v.inferences as any;
+      if (theJudgement && v.theJudgement) theJudgement.judgement = v.theJudgement;
+      overTime = v.overTime as any;
     } catch (err: any) {
       this.logger.warn(`Report for ground ${groundId}: the final check did not run (${err?.message}). The report is kept as written.`);
     }
@@ -6319,7 +6319,7 @@ happened, and what is in the way.`;
       /* One structured call for every failing line of the report. See every-line-is-read-before-it-is-kept. */
       rewriteAll: async (asks) => {
         const started = Date.now();
-        const answer = await this.anthropic.extract<any>(REWRITE_THE_LINES, [{ role: 'user', content: theLinesToRewrite(asks) }] as any, THE_LINES_REWRITTEN as any);
+        const answer = await this.anthropic.extract<any>(REWRITE_THE_LINES, [{ role: 'user', content: theLinesToRewrite(asks) }] as any, THE_LINES_REWRITTEN as any, { notWorthALongWait: true });
         this.logger.log(`Report for ground ${groundId}: ${asks.length} line(s) sent for a rewrite in one call, ${Date.now() - started} ms.`);
         return theRewritesById(answer);
       },
@@ -7031,7 +7031,7 @@ happened, and what is in the way.`;
     ], new Date());
     const now = recordsClock.getTime();
     const wholeDays = (d: Date) => Math.max(0, Math.floor((now - new Date(d).getTime()) / 86400000));
-    const since = (d: Date) => theDayItBegan(d, recordsClock);
+    const since = (w: { waitingSince?: Date | null; createdAt: Date }) => theDayOfAWait(w, (d) => theDayItBegan(d, recordsClock));
     /* Every row, for the two builders to narrow to their reader: the coaching note to the person's own,
        the probe list to what the lead may read. See patterns/who-reads-a-pattern. */
     return { detections, dependencies, entries, docs, sessions, wholeDays, since, ground };
@@ -7235,7 +7235,7 @@ happened, and what is in the way.`;
              Only a resolved participant is somebody you can be waiting on. */
           who: d.onParticipantId ? nameOf(d.onParticipantId, null) : null,
           daysOld: held.wholeDays(whenAWaitBegan(d as any)!),
-          since: held.since(whenAWaitBegan(d as any)!),
+          ...held.since(d as any),
           escalated: itWasTakenFurther(d),
           kind: (d.blockerKind as any) ?? null,
         })),
@@ -7245,7 +7245,7 @@ happened, and what is in the way.`;
           what: d.what,
           who: nameOf(d.fromParticipantId, null),
           daysOld: held.wholeDays(whenAWaitBegan(d as any)!),
-          since: held.since(whenAWaitBegan(d as any)!),
+          ...held.since(d as any),
           escalated: itWasTakenFurther(d),
           kind: (d.blockerKind as any) ?? null,
         })),
@@ -7514,7 +7514,7 @@ happened, and what is in the way.`;
              Only a resolved participant is somebody you can be waiting on. */
           who: d.onParticipantId ? nameOf(d.onParticipantId, null) : null,
               daysOld: held.wholeDays(whenAWaitBegan(d as any)!),
-              since: held.since(whenAWaitBegan(d as any)!),
+              ...held.since(d as any),
               escalated: itWasTakenFurther(d),
               /* Their words for what they did, only for whoever runs the check-in; an admin who only reads gets Groundwork's account (D-315A). */
               tried: opts.withPatterns ? (whatTheyTriedInFull({ triedSaid: d.triedSaid, triedSaidAt: (d as any).triedSaidAt ?? null, createdAt: d.createdAt }, nameOf(p.id, null) ?? nameOf2(p.id)) || null) : null,
@@ -7527,7 +7527,7 @@ happened, and what is in the way.`;
               what: d.what,
               who: nameOf(d.fromParticipantId, null),
               daysOld: held.wholeDays(whenAWaitBegan(d as any)!),
-              since: held.since(whenAWaitBegan(d as any)!),
+              ...held.since(d as any),
               kind: (d.blockerKind as any) ?? null,
             })),
           /*
@@ -7678,7 +7678,8 @@ happened, and what is in the way.`;
     /* Optional-chained like its neighbours: a caller whose prisma double stubs only what it needs
        must get an empty list, not a crash inside a report it was not asking about. */
     return (this.prisma.recordEntry?.findMany?.({
-        where: { participantId },
+        /* A line their own later word replaced is not what they say now, here as everywhere else (who-may-read-a-line.ts). */
+        where: { participantId, replacedAt: null },
         orderBy: [{ createdAt: 'asc' }],
         select: { id: true, participantId: true, type: true, text: true, createdAt: true, disputedAt: true, documentSays: true, ...WHAT_A_MARK_READS, checkIn: { select: { id: true, sessionNumber: true } } },
       }) ?? Promise.resolve([] as any[]))
@@ -8394,7 +8395,7 @@ happened, and what is in the way.`;
            anonymously shared report loses its identifying detail, and a read that skips it would
            name people on a check-in shared without names. */
         overTime: (this.asItWasShared(
-          { ...(ground as any), report: { overTime: overTimeForThisReader(await withTheWaitsNow(this.prisma, (ground as any).id, (ground.report as any)?.overTime as any), { isLead: isInitiator || isOrgAdmin, participantId: participant?.id ?? null }, { meetingsOnRecord: await meetingsOnRecordFor(this.prisma, (ground as any).id), judgements: await thePersonJudgementsAreOnFor(this.prisma, (ground as any).id) }) } },
+          { ...(ground as any), report: { overTime: overTimeForThisReader(await withTheWaitsNow(this.prisma, (ground as any).id, (ground.report as any)?.overTime as any, theReadersCut), { isLead: isInitiator || isOrgAdmin, participantId: participant?.id ?? null }, { meetingsOnRecord: await meetingsOnRecordFor(this.prisma, (ground as any).id), judgements: await thePersonJudgementsAreOnFor(this.prisma, (ground as any).id) }) } },
           participant?.id ?? null,
           isInitiator || isOrgAdmin,
         ) as any).overTime,
@@ -8560,7 +8561,7 @@ happened, and what is in the way.`;
        */
       /* And named through the wrapper, for the reason in the forming branch above. */
       overTime: (this.asItWasShared(
-        { ...(ground as any), report: { overTime: overTimeForThisReader(await withTheWaitsNow(this.prisma, (ground as any).id, (ground.report as any)?.overTime as any), { isLead: isInitiator || isOrgAdmin, participantId: participant?.id ?? null }, { meetingsOnRecord: await meetingsOnRecordFor(this.prisma, (ground as any).id), judgements: await thePersonJudgementsAreOnFor(this.prisma, (ground as any).id) }) } },
+        { ...(ground as any), report: { overTime: overTimeForThisReader(await withTheWaitsNow(this.prisma, (ground as any).id, (ground.report as any)?.overTime as any, theReadersCut), { isLead: isInitiator || isOrgAdmin, participantId: participant?.id ?? null }, { meetingsOnRecord: await meetingsOnRecordFor(this.prisma, (ground as any).id), judgements: await thePersonJudgementsAreOnFor(this.prisma, (ground as any).id) }) } },
         participant?.id ?? null,
         isInitiator || isOrgAdmin,
       ) as any).overTime,

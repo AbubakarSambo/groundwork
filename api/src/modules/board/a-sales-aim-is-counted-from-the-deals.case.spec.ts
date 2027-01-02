@@ -138,10 +138,10 @@ describe('a customer\'s reply is on its deal, and under Blockers only if it stop
     expect(JSON.stringify(b.whoWaitedOnWhom ?? [])).not.toMatch(/a deposit|a decision on 3 units/);
     expect((b.blockers ?? []).length).toBe(3);
     expect(dealRow(b, 'w-wema').waitingOnTheCustomer.map((w: any) => w.says)).toEqual([
-      'Femi Okonkwo has been waiting on Jane for a deposit since 22 September, and it has not been cleared.',
+      'Femi Okonkwo has been waiting on Jane for a deposit. Femi Okonkwo said so on 22 September. It has not been cleared.',
     ]);
     expect(dealRow(b, 'w-bahari').waitingOnTheCustomer.map((w: any) => w.says)).toEqual([
-      'Kwame Mensah has been waiting on the owner of Bahari Cafe for a decision on 3 units since 22 September, and it has not been cleared.',
+      'Kwame Mensah has been waiting on the owner of Bahari Cafe for a decision on 3 units. Kwame Mensah said so on 22 September. It has not been cleared.',
     ]);
     /*
      * Changed 18 October (Hafsah's quality pass, Q3 and B-5): a deal's step says what it still needs and from whom, and Kwame's wait
@@ -153,13 +153,13 @@ describe('a customer\'s reply is on its deal, and under Blockers only if it stop
   it('Femi reads his own wait on his own deal, said to him; Kwame never reads it', async () => {
     const f = await boardAs(WAITS, ...FEMI);
     expect(dealRow(f, 'w-wema').waitingOnTheCustomer.map((w: any) => w.says)).toEqual([
-      'You have been waiting on Jane for a deposit since 22 September, and it has not been cleared.',
+      'You have been waiting on Jane for a deposit. You said so on 22 September. It has not been cleared.',
     ]);
     expect(blockerText(f)).not.toMatch(/a deposit/);
     const k = await boardAs(WAITS, ...KWAME);
     expect(JSON.stringify(k)).not.toMatch(/a deposit/);
     expect(dealRow(k, 'w-bahari').waitingOnTheCustomer.map((w: any) => w.says)).toEqual([
-      'You have been waiting on the owner of Bahari Cafe for a decision on 3 units since 22 September, and it has not been cleared.',
+      'You have been waiting on the owner of Bahari Cafe for a decision on 3 units. You said so on 22 September. It has not been cleared.',
     ]);
   });
 });

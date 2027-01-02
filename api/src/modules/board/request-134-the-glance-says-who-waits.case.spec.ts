@@ -12,11 +12,11 @@ const S: Setup = { ...SALES_RUN, dependencies: [wait('w1', 'p-kwame', 'the tax v
 describe('the header sentence about what is in the way', () => {
   it('says who waits, to the person waiting', async () => {
     const b: any = await boardAs(S, ...KWAME);
-    expect(b.howItIsGoing.glance.inTheWay.says).toBe('One thing is in the way. You have been waiting for the tax view since 29 September.');
+    expect(b.howItIsGoing.glance.inTheWay.says).toBe('One thing is in the way. You have been waiting for the tax view. You said so on 29 September.');
   });
   it('says who waits, to the lead', async () => {
     const b: any = await boardAs(S, ...BISI);
-    expect(b.howItIsGoing.glance.inTheWay.says).toBe('One thing is in the way. Kwame Mensah has been waiting for the tax view since 29 September.');
+    expect(b.howItIsGoing.glance.inTheWay.says).toBe('One thing is in the way. Kwame Mensah has been waiting for the tax view. Kwame Mensah said so on 29 September.');
   });
   it('never says "the oldest" of one thing, and says nothing is in the way when it is not', () => {
     expect(theGlanceInASentence([], () => null)).toBe('Nothing is in the way.');

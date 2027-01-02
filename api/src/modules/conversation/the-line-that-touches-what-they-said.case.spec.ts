@@ -36,6 +36,15 @@ describe('the line worth putting to them', () => {
     expect(theLineWorthPuttingToThem('Daniel finishes the territory handover by 19 September.', [PLAN])).toBeNull();
   });
 
+  /* LIVE until 2 January 2027: one date was looked for inside the other's letters, so "2 March" was found in "12 March" and the difference was never put to anybody. */
+  it.each([
+    ['2 March', '12 March', true], ['12 March', '2 March', true], ['1 June', '21 June', true], ['12th March', '2 March', true], ['March 12', '2 March', true], ['March 1', 'March 12', true], ['week 1', 'week 12', true], ['2/3', '12/3', true],
+    ['12 March', '12 March', false], ['12th of March', 'March 12', false], ['March', '12 March', false], ['12 March', 'March 2027', false], ['12/3', '12/3/2027', false], ['week 2', 'week 2', false],
+  ])('they say %s and the document says %s: put to them is %s', (said, written, differs) => {
+    const doc = { ...PLAN, content: `The yard permit ends on ${written}.` };
+    expect(!!theLineWorthPuttingToThem(`The yard permit ends on ${said}.`, [doc])).toBe(differs);
+  });
+
   it('and nothing when they gave no date at all', () => {
     expect(theLineWorthPuttingToThem('The territory handover from Daniel is going fine.', [PLAN])).toBeNull();
   });

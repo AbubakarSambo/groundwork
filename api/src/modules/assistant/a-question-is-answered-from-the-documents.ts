@@ -7,7 +7,7 @@ import { thePeopleWaiting } from '../board/a-thing-is-not-somebody';
 import { whatIsInTheWay } from '../grounds/what-a-manager-needs-at-a-glance';
 import { theAccountOf, type TheAccount } from '../account/the-account';
 import { theAccountForThisReader } from '../account/the-account-for-this-reader';
-import { theFactsFilledIn, whatHasEndedSaid, anItemAsAWriterReadsIt, theSentencesGiven, theCheckLogged, holds, theAccountsReadTogether, whatALineIsAboutSaid, SENTENCES_SCHEMA, SAY_EACH_FACT_AS_THE_RECORD_DOES, type AModel, type ASaid, type WhoIsWho } from '../account/the-facts-said';
+import { theFactsFilledIn, whenTheyToldUsOfTheWait, whatHasEndedSaid, anItemAsAWriterReadsIt, theSentencesGiven, theCheckLogged, holds, theAccountsReadTogether, whatALineIsAboutSaid, SENTENCES_SCHEMA, SAY_EACH_FACT_AS_THE_RECORD_DOES, type AModel, type ASaid, type WhoIsWho } from '../account/the-facts-said';
 import { theRequestsToSpendTheyHaveAPartIn, howSpendingWorksHere } from '../suites/the-spend-requests-read-elsewhere';
 import { WHO_DECIDES_HOW_A_REPORT_READS } from '../reports/the-report-style';
 import { theQuietHoursNow } from '../../common/the-clock';
@@ -641,7 +641,7 @@ export async function theRecordTheyMayRead(
       const waiting = [...thePeopleWaiting(open)].map((id) => theName(id)).filter(Boolean);
       lines.push(`WHO IS WAITING ON SOMEBODY IN THIS CHECK-IN, each person once: ${waiting.length ? `${waiting.length} (${waiting.join(', ')})` : 'nobody'}. Where you count people waiting, say which check-in the count is for, and count a person once.`);
       /* Each wait by the one renderer, with its id to point at. */
-      const aWaitSaid = (d: (typeof account.waits)[number]) => `- [${d.id}] ${theFactsFilledIn([{ fact: 'wait', ref: d.id }], account, who)}.`;
+      const aWaitSaid = (d: (typeof account.waits)[number]) => `- [${d.id}] ${theFactsFilledIn([{ fact: 'wait', ref: d.id }], account, who)}.${whenTheyToldUsOfTheWait(d, account, (pid?: string | null) => (pid ? who.get(pid) ?? null : null))}`;
       const each = open.map(aWaitSaid);
       lines.push(`WHO IS WAITING ON WHOM IN THIS CHECK-IN NOW, from the waits themselves. Only these waits are open now. A line where somebody asked for something, or said they need it, is what they said that day, and a wait that has ended is not said as waiting.${each.length ? '' : ' Nobody is waiting on anybody.'}`, ...each);
       /* And the waits that have ended, with the day each ended (retest 23, D-02-R23-01: one left out read as still owed). */
@@ -656,6 +656,7 @@ export async function theRecordTheyMayRead(
          prices "asked on Tuesday 12 January" from the words of a line, where the board's oldest is the brochure pages, waiting since 15 January. */
       const longest = whatIsInTheWay(open, now);
       if (longest.oldest && longest.sinceSays) lines.push(`WHAT HAS BEEN WAITING LONGEST IN THIS CHECK-IN, as its board says it: ${longest.oldest}, waiting ${longest.sinceSays}. This is the oldest wait, and this is the day it began, whatever day a line says a problem started.`);
+      else if (longest.oldest && longest.saidOnSays) lines.push(`WHAT HAS BEEN WAITING LONGEST IN THIS CHECK-IN, as its board says it: ${longest.oldest}. ${longest.saidOnSays} This is the oldest wait, and nobody said which day it began.`);
     }
     /* How often, what day it is and who has not answered: where it stands, before anybody's words. */
     const standingWork: string[] = [...lines];

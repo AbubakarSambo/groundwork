@@ -41,7 +41,7 @@ describe('Wanjiru, the partner, reads every matter the check-in names, with one 
       ],
       [
         'Jamii Clinics employment claim',
-        'The witness statements for the Jamii Clinics employment claim are due on Friday 30 October, and Aisha has it. Aisha has been waiting on Jamii Clinics since 19 October for the last witness statement.',
+        'The witness statements for the Jamii Clinics employment claim are due on Friday 30 October, and Aisha has it. Aisha has been waiting on Jamii Clinics for the last witness statement. Aisha said so on 19 October.',
         'There is one fee note on this matter, for KES 180,000. FN-007 was promised for 10 October, and the date passed.',
       ],
     ]);
@@ -86,7 +86,7 @@ describe('an associate reads only the matters they spoke of, their own lines, an
     const b = await matterBoard(LIT_AISHA);
     expect(b.matters.map((m: any) => [m.name, m.stands, m.fees])).toEqual([[
       'Jamii Clinics employment claim',
-      'The witness statements for the Jamii Clinics employment claim are due on Friday 30 October, and you have it. You have been waiting on Jamii Clinics since 19 October for the last witness statement.',
+      'The witness statements for the Jamii Clinics employment claim are due on Friday 30 October, and you have it. You have been waiting on Jamii Clinics for the last witness statement. You said so on 19 October.',
       'You follow up one fee note on this matter, for KES 180,000. FN-007 was promised for 10 October, and the date passed.',
     ]]);
     for (const theirs of ['Kasarani', 'Brian', 'David', 'FN-004', 'FN-005', '750,000']) expect(words(b)).not.toContain(theirs);

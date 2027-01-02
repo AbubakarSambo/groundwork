@@ -1,3 +1,5 @@
+import { theDayItEnded } from '../conversation/what-happened-to-what-they-said';
+import { theDayInItsSentence, theDayOfAWait } from '../grounds/when-a-wait-began';
 import { Logger } from '@nestjs/common';
 import { aDayInItsZone } from '../board/a-day-said-in-full';
 import { theDayZone } from '../../common/the-organisations-own-day';
@@ -59,6 +61,14 @@ const A_MATTER = /\b(?:dispute|claim|case|matter|issue|situation)$/i;
 const NO_PREPOSITION = /^(?:(?!\b(?:on|with|about|for|of|to|from|in|by|at)\b).)*$/i;
 const wordsOf = (t: string) => String(t ?? '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((x) => x.length > 2 && !['the', 'and', 'for', 'with', 'from'].includes(x));
 
+/**
+ * The sentence after a wait nobody gave a first day for: " Tunde said so on Monday 4 January." Empty where the day is in the wait's own words, or it has
+ * ended. It is its own sentence, so it is said where the wait is one, and left out where the wait is part of a longer one or room is short (the morning).
+ */
+export function whenTheyToldUsOfTheWait(w: AWaitInTheAccount | null | undefined, a: TheAccount, name: Named): string {
+  return w?.open ? theDayInItsSentence(theDayOfAWait(w, (d) => aDay(d, a)), name(w.fromParticipantId) ?? 'somebody').told : '';
+}
+
 function theWaitSaid(w: AWaitInTheAccount, a: TheAccount, name: Named): string {
   const from = name(w.fromParticipantId) ?? 'somebody';
   const you = /^you$/i.test(from);
@@ -75,7 +85,7 @@ function theWaitSaid(w: AWaitInTheAccount, a: TheAccount, name: Named): string {
     : state && thing.length && thing.every((x) => theHolder.has(x)) ? `for ${holder}${state[2]}`
       : `on ${holder} ${A_MATTER.test(what) && NO_PREPOSITION.test(what) ? 'about' : 'for'} ${what}`;
   if (w.open) {
-    const since = aDay(w.began, a);
+    const { since } = theDayOfAWait(w, (d) => aDay(d, a));
     return `${from} ${you ? 'are' : 'is'} waiting ${waited}${since ? `, since ${since}` : ''}`;
   }
   const on = aDay(w.ended?.on, a);
@@ -121,6 +131,10 @@ function theStandSaid(i: AnItemsAccount, name: Named): string {
   const putThereBy = i.stood?.[i.stood.length - 1]?.from;
   const whose = name([i.cameFrom, ...(i.saidSince ?? [])].find((l) => l && l.id === putThereBy)?.participantId ?? i.whose);
   const claim = /^(last )?said to be (.+)$/.exec(stands);
+  /* Said one way and then the other, both are said, each with its day, and nobody is told which to believe (1 January 2027, Femi's two facilities). */
+  const [before, now] = (i.stood ?? []).slice(-2);
+  const first = whose && now?.tookBack ? /^(?:last )?said to be (.+)$/.exec(whereItStandsInWords(before.stage))?.[1] : null;
+  if (first) return `${claim?.[2] ?? stands}, as ${whose} said on ${aDayInItsZone(new Date(now.on), theDayZone())}, after saying on ${aDayInItsZone(new Date(before.on), theDayZone())} that it was ${first}${whatIsFiledSaid(i)}`;
   return `${whose && claim ? `${claim[2]}, as ${whose} ${claim[1] ? 'last said' : 'said'}` : stands}${whatIsFiledSaid(i)}`;
 }
 
@@ -145,7 +159,8 @@ const aPersonIn = (a: TheAccount, ref: string) => a.people.some((p) => p.partici
 export function whatHasEndedSaid(a: TheAccount, who: Named, words: (t: string) => string = (t) => t): string {
   const waits = a.waits.filter((w) => !w.open).map((w) => theFactSaid({ fact: 'wait', ref: w.id }, a, who)).filter(Boolean).map((x) => `- ${ended(capital(x!))}`);
   const promises = a.promises.filter((p) => p.status !== 'UNKNOWN').map((p) => {
-    const on = p.settledAt ? ` on ${theDaySaid(p.settledAt)}` : '';
+    const day = theDayItEnded(p.settledAt);
+    const on = day ? ` on ${theDaySaid(day)}` : '';
     const end = p.status === 'DONE' ? `It was done${on}.` : p.status === 'DROPPED' ? `It was called off${on}, so nobody failed it.` : `It was not done${on}.`;
     return `[${who(p.participantId) ?? 'a party'}] promised "${words(p.text).trim().replace(/[.\s]+$/, '')}". ${end}`;
   });
@@ -273,7 +288,7 @@ export function whatIsStillOpenSaid(a: TheAccount, who: WhoIsWho | Named): { ref
   const said = (ref: string, s: string | null) => (s ? [{ ref, says: ended(capital(s)) }] : []);
   return [
     ...a.checkIn.stillOpen.items.flatMap((id) => { const i = itemIn(a, id); return i ? said(id, `${i.name} is ${theFactSaid({ fact: 'stands', ref: id }, a, name)}`) : []; }),
-    ...a.checkIn.stillOpen.waits.flatMap((id) => said(id, theFactSaid({ fact: 'wait', ref: id }, a, name))),
+    ...a.checkIn.stillOpen.waits.flatMap((id) => said(id, theFactSaid({ fact: 'wait', ref: id }, a, name)).map((x) => ({ ...x, says: `${x.says}${whenTheyToldUsOfTheWait(waitIn(a, id), a, name)}` }))),
     ...a.checkIn.stillOpen.promises.flatMap((id) => {
       const p = a.promises.find((x) => x.id === id);
       const by = name(p?.participantId) ?? 'Somebody';
@@ -307,12 +322,12 @@ export function theSentenceSaid(s: ASaid, a: TheAccount): string | null {
 }
 
 /** What the rounds of a check-in are, said once, so a writer never counts them from what was said. */
-export const HOW_THE_ROUNDS_STAND = 'How many questions this check-in asks, and each time it was held (check-in 1, check-in 2 and so on), when it opened and who answered it, from the record\'s own count.';
+export const HOW_THE_ROUNDS_STAND = 'How many things the lead wants found out, and each time it was held (check-in 1, check-in 2 and so on), when it opened and who answered it, from the record\'s own count. Groundwork asks about them as a check-in goes, and may not have put one to anybody: never write that one was asked, or that nobody has answered it. Where nothing has come in for it, say that nothing is on record about it yet.';
 
 /**
  * EVERY ROUND OF THE CHECK-IN, AS THE ACCOUNT COUNTS IT (DIL Abuja recording 24, F2.1A and F4.E4A). A report on request was given each check-in
  * as prose, and wrote "nobody has answered the five check-in questions" of a check-in with two questions that Ngozi had answered, and "nobody has
- * answered check-in 2" when Tunde and Ngozi both had. These are the record's own facts, said once: how many questions it asks, and for each
+ * answered check-in 2" when Tunde and Ngozi both had. These are the record's own facts, said once: how many things the lead wants found out, and for each
  * round when it opened and who answered it, from checkIn.sessions, among the people this reader's cut holds. `name` null says who answered as a
  * count, for a reader who may know that people answered and not who (a manager outside the check-in).
  */
@@ -332,7 +347,7 @@ export function theRoundsSaid(a: TheAccount, name: Named | null, asks: readonly 
     return [head, ...answered, waiting.length ? `${capital(andList(waiting))} ${waiting.length === 1 && waiting[0] !== 'you' ? 'has' : 'have'} not answered it.` : ''].filter(Boolean).join(' ');
   }).filter((x): x is string => !!x);
   const questions = asks.map((q) => String(q ?? '').trim()).filter(Boolean);
-  const count = questions.length ? [`It asks ${questions.length === 1 ? 'one question' : `${questions.length} questions`}. ${questions.map((q) => ended(q)).join(' ')}`] : [];
+  const count = questions.length ? [`The lead wants to find out ${questions.length === 1 ? 'one thing' : `${questions.length} things`}. ${questions.map((q) => ended(q)).join(' ')}`] : [];
   return [...count, ...rounds];
 }
 
@@ -420,7 +435,7 @@ const theirName = (o: HowAWriterReads): Named => (pid) => o.who(pid)?.replace(/^
    item was said to be done" lost whose word that was: Ask told Fatima Tunde's wait "ended on Friday 8 January", as a fact (recording 10, F4). */
 const aWait = (w: AWaitInTheAccount, a: TheAccount, o: HowAWriterReads) => ({
   id: w.id, waiting: o.who(w.fromParticipantId), on: o.who(w.onParticipantId) ?? w.onLabel, for: w.what, ...(String(w.then ?? '').trim() ? { onceItComes: String(w.then).trim() } : {}),
-  open: w.open, said: ended(capital(theWaitSaid(w, a, theirName(o)))),
+  open: w.open, said: `${ended(capital(theWaitSaid(w, a, theirName(o))))}${whenTheyToldUsOfTheWait(w, a, theirName(o))}`,
 });
 const everybody = (a: TheAccount) => (l: ALineInTheAccount) => mayReadTheLine(l as any, EVERYBODY, a.wall.whoSeesTargets);
 /** One item as every writer reads it (the risk writer, the patterns and Ask), each fact with the id to point at it by. */
@@ -488,7 +503,7 @@ const aLineSaid = (l: ALineInTheAccount, a: TheAccount, who: WhoIsWho) => `On ${
 
 /** The whole record in Groundwork's own sentences: each item's facts, each wait, and each line with its day. What a check reads a writer's words against. */
 export function theRecordInSentences(a: TheAccount, who: WhoIsWho): string[] {
-  return [...a.items.flatMap((i) => theItemSaid(i, a, who)), ...a.waits.map((w) => ended(capital(theWaitSaid(w, a, (pid) => called(who, pid))))), ...a.lines.map((l) => aLineSaid(l, a, who))];
+  return [...a.items.flatMap((i) => theItemSaid(i, a, who)), ...a.waits.map((w) => `${ended(capital(theWaitSaid(w, a, (pid) => called(who, pid))))}${whenTheyToldUsOfTheWait(w, a, (pid) => called(who, pid))}`), ...a.lines.map((l) => aLineSaid(l, a, who))];
 }
 
 /** Everything in the record by id, so the check can see a thing a sentence speaks of without listing it. */

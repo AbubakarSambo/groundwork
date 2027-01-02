@@ -65,10 +65,10 @@ function touches(a: string, b: string): boolean {
 
 /** A date, in the forms people write them. What the two absolute rules are actually about. */
 const LOOKS_LIKE_A_DATE =
-  /\b(?:\d{1,2}\s+)?(?:january|february|march|april|may|june|july|august|september|october|november|december)\b|\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b|\bq[1-4]\b|\bweek \d+\b/i;
+  /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?)?(?:january|february|march|april|may|june|july|august|september|october|november|december)(?:\s+\d{1,2}(?:st|nd|rd|th)?)?\b|\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b|\bq[1-4]\b|\bweek \d+\b/i;
 
 /**
- * The dates in a piece of text, lowercased.
+ * The dates in a piece of text, each in one form, the month before its day: "12 March", "March 12" and "the 12th of March" are all "march 12".
  *
  * NON-CAPTURING GROUPS ABOVE FOR A REASON, and it is not tidiness: with capturing groups,
  * `String.match` without /g returns [whole, group1, group2] and an unmatched optional group is
@@ -77,8 +77,14 @@ const LOOKS_LIKE_A_DATE =
  * matches and never a list of groups.
  */
 function datesIn(text: string): string[] {
-  return (text.match(new RegExp(LOOKS_LIKE_A_DATE.source, 'gi')) ?? []).map((d) => d.toLowerCase());
+  return (text.match(new RegExp(LOOKS_LIKE_A_DATE.source, 'gi')) ?? []).map((d) => {
+    const month = /[a-z]{3,}/i.exec(d)?.[0];
+    return (month ? `${month} ${/\d+/.exec(d)?.[0] ?? ''}`.trim() : d).toLowerCase();
+  });
 }
+
+/** The same date, or one that is only the less exact way to say the other: "march" and "march 12", but never "march 1" and "march 12". */
+const theSameDate = (a: string, b: string) => a === b || [' ', '/', '-'].some((then) => a.startsWith(b + then) || b.startsWith(a + then));
 
 /**
  * The one line in a shared document that speaks to what they just said, where the two disagree
@@ -104,7 +110,7 @@ export function theLineWorthPuttingToThem(
       if (!touches(theirs, line)) continue;
       /* The same date said twice is agreement, and agreement is not worth a turn. */
       const lineDates = datesIn(line);
-      if (lineDates.some((d) => theirDates.some((t) => t.includes(d) || d.includes(t)))) continue;
+      if (lineDates.some((d) => theirDates.some((t) => theSameDate(t, d)))) continue;
       return { fileName: doc.fileName, who: doc.who, fromTheLead: doc.fromTheLead, line };
     }
   }

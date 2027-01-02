@@ -1,0 +1,5050 @@
+[
+{
+"chats": "2.5 chats",
+"scenario": "realign",
+"cadence": "FORTNIGHTLY",
+"timelineDays": 45,
+"people": [
+{
+"key": "lead",
+"isLead": true,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nThis conversation is about what you believe the team is currently trying to achieve. What do you believe the team is currently trying to achieve?"
+],
+[
+"P",
+"I believe the team is currently trying to achieve improved customer retention."
+],
+[
+"G",
+"Can you say what improved customer retention would look like as something that could be checked?"
+],
+[
+"P",
+"It would look like a measurable increase in the percentage of customers who continue to use our product over a specific period."
+],
+[
+"G",
+"What period are you looking at? For instance, the next few weeks, this quarter, or the year."
+],
+[
+"P",
+"I'm looking at this quarter, specifically July, since that's when I said it was the priority."
+],
+[
+"G",
+"You said in July that customer retention was the priority for this quarter, you have been working on pricing, a new integration, and a referral scheme. What did you do, or not do, that helped get the team here?"
+],
+[
+"P",
+"I told everyone at the July all-hands that retention was the priority, and I put it in a document. I guess I didn't follow up on it enough or make sure it was clear."
+],
+[
+"G",
+"You think the message about retention being the priority for the quarter may not have been clear, even after being shared at the July all-hands and in a document. What is the main deliverable of that work on pricing, the new integration, and the referral scheme?"
+],
+[
+"P",
+"I honestly don't know what the main deliverable is for those right now. I haven't seen a clear connection to retention from them yet."
+],
+[
+"G",
+"You have not seen a clear connection to retention from the work on pricing, the new integration, or the referral scheme. Which people on the team would know what the main deliverable is for each of those?"
+],
+[
+"P",
+"I'll need to ask each person when they check in."
+],
+[
+"G",
+"What do you believe others on the team would say to that same question about what the team is currently trying to achieve?"
+],
+[
+"P",
+"I think they would each say something different, based on what they've been working on, like pricing or the integration or the referral scheme."
+],
+[
+"G",
+"I understand you think what others on the team are working on would make them name a different priority. What would tell you that, rather than something you think, is actually what they believe?"
+],
+[
+"P",
+"I'd have to hear it directly from them in their check-ins to know for sure. That's why I want to ask them."
+],
+[
+"G",
+"For this to be working in a month, what would have to be true? Say it as something that could be checked."
+],
+[
+"P",
+"In a month, I would want to see that everyone on the team can clearly articulate that retention is the priority and how their work directly contributes to it."
+],
+[
+"G",
+"Which part of that is yours to move?"
+]
+],
+"record": [
+[
+"SUCCESS_DEFINITION",
+"I believe the team is currently trying to achieve improved customer retention."
+],
+[
+"TERM",
+"It would look like a measurable increase in the percentage of customers who continue to use our product over a specific period."
+],
+[
+"PROGRESS",
+"I'm looking at this quarter, specifically July, since that's when I said it was the priority."
+],
+[
+"PROGRESS",
+"I told everyone at the July all-hands that retention was the priority, and I put it in a document."
+],
+[
+"PROGRESS",
+"I guess I didn't follow up on it enough or make sure it was clear."
+],
+[
+"PROGRESS",
+"I honestly don't know what the main deliverable is for those right now. I haven't seen a clear connection to retention from them yet."
+],
+[
+"COMMITMENT",
+"I'll need to ask each person when they check in."
+],
+[
+"INTENT",
+"I think they would each say something different, based on what they've been working on, like pricing or the integration or the referral scheme."
+],
+[
+"PROGRESS",
+"I'd have to hear it directly from them in their check-ins to know for sure."
+],
+[
+"PROGRESS",
+"That's why I want to ask them."
+],
+[
+"SUCCESS_DEFINITION",
+"In a month, I would want to see that everyone on the team can clearly articulate that retention is the priority and how their work directly contributes to it."
+]
+]
+}
+]
+},
+{
+"key": "a",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nWhat do you believe the team is currently trying to achieve?"
+],
+[
+"P",
+"I believe we are trying to improve retention. I have that down from what was said in July."
+],
+[
+"G",
+"What did you do, or not do, that helped get it here?"
+],
+[
+"P",
+"I started working on the referral scheme on 2 September. I did that because the CEO asked me to. He said it was urgent."
+],
+[
+"G",
+"What do you believe others in the team would say to that same question?"
+],
+[
+"P",
+"I think others would have different ideas. I know I have seen work on pricing and a new integration, for example."
+],
+[
+"G",
+"What do you think others in the team would say the priority is, specifically?"
+],
+[
+"P",
+"I think they would say it's retention, based on what was said in July."
+],
+[
+"G",
+"Where would the figure for retention come from, and who reads it?"
+],
+[
+"P",
+"I do not know where the figure for retention would come from. I also do not know who reads it."
+],
+[
+"G",
+"So it goes down as you do not know where that figure comes from, and you do not know who reads it. What do you think has changed, if anything, from the original plan or direction?"
+],
+[
+"P",
+"I think the referral scheme is a change. It wasn't mentioned as part of the original plan for retention that I heard in July."
+],
+[
+"G",
+"What is the team not talking about openly that is affecting how people are working?"
+],
+[
+"P",
+"I think the change in priority from retention to a referral scheme isn't being talked about openly. I assumed Omar knew, but I'm not sure if others do."
+],
+[
+"G",
+"For this to be working in a month, what would have to be true? Say it as something that could be checked."
+],
+[
+"P",
+"In a month, for this to be working, I would expect the referral scheme to be live and generating new sign-ups."
+],
+[
+"G",
+"Which part of that is yours to move?"
+],
+[
+"P",
+"My part is building the referral scheme itself."
+],
+[
+"G",
+"And what are you waiting on somebody else for?"
+]
+],
+"record": [
+[
+"PROGRESS",
+"I believe we are trying to improve retention. I have that down from what was said in July."
+],
+[
+"PROGRESS",
+"I started working on the referral scheme on 2 September. I did that because the CEO asked me to. He said it was urgent."
+],
+[
+"PROGRESS",
+"I think others would have different ideas. I know I have seen work on pricing and a new integration, for example."
+],
+[
+"PROGRESS",
+"I think they would say it's retention, based on what was said in July."
+],
+[
+"PROGRESS",
+"I do not know where the figure for retention would come from. I also do not know who reads it."
+],
+[
+"PROGRESS",
+"I think the referral scheme is a change. It wasn't mentioned as part of the original plan for retention that I heard in July."
+],
+[
+"SUCCESS_DEFINITION",
+"In a month, for this to be working, I would expect the referral scheme to be live and generating new sign-ups."
+],
+[
+"PROGRESS",
+"My part is building the referral scheme itself."
+]
+]
+}
+]
+},
+{
+"key": "b",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nI want to talk about the team's priorities, and what you understand them to be right now. What do you believe the team is currently trying to achieve?"
+],
+[
+"P",
+"I believe the team is trying to achieve progress on pricing."
+],
+[
+"G",
+"You understand you think the team is working on pricing. I also see that Omar said the priority for the team was retention. What do you believe the main priority is?"
+],
+[
+"P",
+"I believe the main priority is pricing."
+],
+[
+"G",
+"Where did that priority come from?"
+],
+[
+"P",
+"The CEO mentioned it to me at a dinner. He said it was \"the thing that would move the needle.\""
+],
+[
+"G",
+"The CEO named pricing as \"the thing that would move the needle\" at a dinner, and that is where you understood it from. What did you do, or not do, that helped get it here?"
+],
+[
+"P",
+"I've been working on pricing for the past three weeks."
+],
+[
+"G",
+"You have been working on pricing for the last three weeks, which is the priority you understood from the CEO. What do you think has changed, if anything, from the original plan or direction?"
+],
+[
+"P",
+"I'm not aware of any changes to the original plan or direction. I've just been working on pricing since the CEO mentioned it."
+],
+[
+"G",
+"For this to be working in a month, what would have to be true?"
+],
+[
+"P",
+"I'd have to have something concrete on pricing to show."
+],
+[
+"G",
+"A concrete output on pricing would need to exist for this to be working in a month. What kind of output would that be, specifically?"
+],
+[
+"P",
+"Something I can present, like a new pricing structure or a detailed analysis of our current pricing's impact."
+],
+[
+"G",
+"You have said that by next month you will have a new pricing structure or a detailed analysis of the current pricing's impact. By when in the month should that be ready?"
+],
+[
+"P",
+"I haven't set a specific date yet, but I'll aim for something by the end of the month."
+],
+[
+"G",
+"When you say end of the month, do you mean 31 January 2027?"
+],
+[
+"P",
+"I meant by the end of the current month."
+],
+[
+"G",
+"Which part of that is yours to move?"
+]
+],
+"record": []
+}
+]
+},
+{
+"key": "c",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nThis check-in is about understanding where the team's priorities stand today.\n\nWhat do you believe the team is currently trying to achieve?"
+],
+[
+"P",
+"I believe the team is trying to improve retention."
+],
+[
+"G",
+"That is one of the things Omar mentioned. What makes you believe that is still the current priority for the team?"
+],
+[
+"P",
+"Omar said in July that retention was the one priority. I have not heard otherwise."
+],
+[
+"G",
+"And what did you do, or not do, that helped get the team's priority to this point?"
+],
+[
+"P",
+"I have been working on the retention project. I am doing the work alone."
+],
+[
+"G",
+"Working on the retention project alone means you are driving it, and you are also the only one working on it. What can someone else do now that they could not before, because of the work you have done on the retention project?"
+],
+[
+"P",
+"I have not finished the retention project. Nobody else can do anything with it yet."
+],
+[
+"G",
+"You said \"I have not finished the retention project. Nobody else can do anything with it yet.\" For this to be working in a month, what would have to be true? Say it as something that could be checked."
+],
+[
+"P",
+"The project would be finished."
+],
+[
+"G",
+"Which part of that is yours to move?"
+],
+[
+"P",
+"The whole of it is mine. I am doing all of the work."
+],
+[
+"G",
+"The whole of it is yours, and you are doing all the work. For the record to be clear, who else could confirm what this retention project involves, and what \"finished\" means for it?"
+],
+[
+"P",
+"Nobody else could confirm it. I have not shared the details of the project with anyone."
+],
+[
+"G",
+"In your own words, what is your job here, what are you responsible for in it, and what does doing well look like?"
+],
+[
+"P",
+"My job is an engineer. I am responsible for building and maintaining our products. Doing well looks like building things that work and solve problems for our users."
+],
+[
+"G",
+"You're working on the retention project, but nobody else could confirm what it involves or what \"finished\" means for it. That means you are carrying that alone. What would need to happen for another engineer to be able to step in and understand your work on the retention project?"
+],
+[
+"P",
+"I would need to document it. I would also need to share the documentation with them."
+],
+[
+"G",
+"What would tell you that the things you are building are working and solving problems for your users?"
+]
+],
+"record": []
+}
+]
+}
+]
+},
+{
+"chats": "2.5 chats",
+"scenario": "seniorhire",
+"cadence": "FORTNIGHTLY",
+"timelineDays": 90,
+"people": [
+{
+"key": "ceo",
+"isLead": true,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nThis check-in is a good way to make sure we get a clear picture of how things are starting for the new Engagement Director role and what you both need to make it a success.\n\nWho have you just hired?"
+],
+[
+"P",
+"I've just hired Brian."
+],
+[
+"G",
+"Okay, Brian. What did you bring him in to do?"
+],
+[
+"P",
+"I hired him to own the relationships with our five largest clients. I also want him to take those conversations off me within ninety days."
+],
+[
+"G",
+"You want Brian to own the relationships with your five largest clients and to take those conversations off you within ninety days. What does early success look like for you in this new role, beyond that?"
+],
+[
+"P",
+"I want him to own the commercial relationship, including pricing conversations and renewals. I also want him to decide which clients we should keep."
+],
+[
+"G",
+"What would have to exist for you to know this hire is working?"
+],
+[
+"P",
+"I would not be in those client meetings anymore. He would be managing the commercial aspects independently."
+],
+[
+"G",
+"Is there anything you are relying on him to cover that you have not explicitly agreed yet?"
+],
+[
+"P",
+"I haven't explicitly said the word \"renewal\" to him. I did say \"own the relationships\" in the interview, and I thought that was clear."
+],
+[
+"G",
+"You thought saying \"own the relationships\" in the interview made the expectation of handling renewals clear. What specifically exists from that interview, or any other conversation, that shows he understood \"own the relationships\" to include renewals?"
+],
+[
+"P",
+"I don't have anything that specifically shows he understood \"own the relationships\" to include renewals. I just believed it was clear when I said it."
+],
+[
+"G",
+"That is worth knowing - it means Brian is working to his own read of this rather than yours. There is probably something in writing that captures this. A brief, a plan, an email exchange. If you have it, attach it using the button at the bottom - I want to know what it shows. What will you do about bringing his understanding of \"renewals\" into alignment, and by when?"
+],
+[
+"P",
+"I will bring it up in our next check-in. That's usually on Thursday."
+],
+[
+"G",
+"When you say \"I will bring it up in our next check-in\", what is \"it\"?"
+],
+[
+"P",
+"I mean I will ask him about renewals."
+],
+[
+"G",
+"Asking him about renewals in your next check-in is a good first step towards clarity. What specifically are you hoping to achieve by raising this with him then?"
+],
+[
+"P",
+"I want to see if he already has a plan for them or if he needs guidance."
+],
+[
+"G",
+"Who arranged it, when you say you would not be in those client meetings anymore and he would be managing the commercial aspects independently?"
+]
+],
+"record": [
+[
+"PROGRESS",
+"I've just hired Brian."
+],
+[
+"SUCCESS_DEFINITION",
+"I hired him to own the relationships with our five largest clients."
+],
+[
+"SUCCESS_DEFINITION",
+"I also want him to take those conversations off me within ninety days."
+],
+[
+"INTENT",
+"I also want him to decide which clients we should keep."
+],
+[
+"SUCCESS_DEFINITION",
+"I want him to own the commercial relationship, including pricing conversations and renewals."
+],
+[
+"SUCCESS_DEFINITION",
+"I would not be in those client meetings anymore."
+],
+[
+"PROGRESS",
+"I haven't explicitly said the word \"renewal\" to him."
+],
+[
+"PROGRESS",
+"I did say \"own the relationships\" in the interview"
+],
+[
+"PROGRESS",
+"I just believed it was clear when I said it."
+],
+[
+"PROGRESS",
+"I don't have anything that specifically shows he understood \"own the relationships\" to include renewals."
+],
+[
+"COMMITMENT",
+"I will bring it up in our next check-in. That's usually on Thursday. ... I mean I will ask him about renewals."
+]
+]
+},
+{
+"n": 2,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou wrote on Friday 1 January, “I've just hired Brian.” Since then, no one has provided any updates.\n\nToday, we will focus on what you wished had been different. What did you hold back last time that you now think is worth saying?"
+],
+[
+"P",
+"I wouldn't say I held anything back. I'm just getting a clearer picture now. I wished I'd been more explicit about what \"owning the relationship\" means to me. I thought it was clear."
+],
+[
+"G",
+"You note that you wished you had been more explicit about what \"owning the relationship\" means, feeling it was clear when you said it.\n\nOn Friday 1 January, you said that the commercial relationship, including pricing conversations and renewals, was something you believed to be part of \"owning the relationship,\" but also that you had not said so explicitly to Brian. That needs to be clear to him before Wednesday 6 January for him to own the five largest client relationships within ninety days, as you intended.\n\nHave you spoken to Brian about renewals yet?"
+],
+[
+"P",
+"No, I haven't spoken to Brian about renewals yet. I still intend to."
+],
+[
+"G",
+"You said you will ask Brian about renewals in your next check-in on Thursday. Is there anything that would stop you from having that conversation sooner?"
+],
+[
+"P",
+"No, there's nothing stopping me from talking to him sooner. I can bring it up today."
+],
+[
+"G",
+"When you say \"I can bring it up today\", what is \"it\"?"
+],
+[
+"P",
+"\"It\" is the conversation about renewals. I mean, about him owning the renewals."
+],
+[
+"G",
+"I see. You said you will ask Brian about renewals in your next check-in on Thursday."
+],
+[
+"P",
+"Yes, that's what I said before, but I can do it today. There's no reason to wait."
+],
+[
+"G",
+"You mentioned last time that you hired Brian to own the relationships with your five largest clients. What is the status of him engaging with those clients?"
+],
+[
+"P",
+"He's been in every client meeting with me. He's met all five of the largest clients now. That's good."
+],
+[
+"G",
+"That he has met all five of the largest clients is a good start. Who arranged those meetings, and for which clients?"
+],
+[
+"P",
+"I arranged all those meetings. He was there for all of them, with me."
+],
+[
+"G",
+"I see that you arranged all five meetings, and he was present. That covers the introductions. What part of the conversation was about what \"deepening the relationship\" means to each client?"
+],
+[
+"P",
+"We haven't had a specific conversation about deepening the relationship. We've focused on getting him introduced to everyone."
+],
+[
+"G",
+"I see that the focus has been on introductions. That date has passed. What will you do about that?"
+],
+[
+"P",
+"I'll bring it up with him. We need to talk about his strategy for deepening these relationships."
+],
+[
+"G",
+"From everything you have said, what have you decided?"
+]
+],
+"record": [
+[
+"PROGRESS",
+"I wished I'd been more explicit about what \"owning the relationship\" means to me. I thought it was clear."
+],
+[
+"PROGRESS",
+"I wouldn't say I held anything back. I'm just getting a clearer picture now."
+],
+[
+"PROGRESS",
+"No, I haven't spoken to Brian about renewals yet."
+],
+[
+"PROGRESS",
+"I still intend to."
+],
+[
+"COMMITMENT",
+"I can bring it up today."
+],
+[
+"PROGRESS",
+"No, there's nothing stopping me from talking to him sooner."
+],
+[
+"PROGRESS",
+"\"It\" is the conversation about renewals. I mean, about him owning the renewals."
+],
+[
+"PROGRESS",
+"Yes, that's what I said before, but I can do it today. There's no reason to wait."
+],
+[
+"PROGRESS",
+"He's been in every client meeting with me."
+],
+[
+"PROGRESS",
+"That's good."
+],
+[
+"PROGRESS",
+"He's met all five of the largest clients now."
+],
+[
+"PROGRESS",
+"He was there for all of them, with me."
+],
+[
+"PROGRESS",
+"I arranged all those meetings."
+],
+[
+"PROGRESS",
+"We've focused on getting him introduced to everyone."
+],
+[
+"PROGRESS",
+"We haven't had a specific conversation about deepening the relationship."
+],
+[
+"COMMITMENT",
+"I'll bring it up with him. We need to talk about his strategy for deepening these relationships."
+]
+]
+},
+{
+"n": 3,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou said the focus has been on introducing Brian to everyone, and that he was present with you for all client meetings. You also said you would talk to Brian today about him owning renewals. What happened with that conversation?"
+],
+[
+"P",
+"I haven't had that conversation with him yet. We had a really good meeting about the quarterly business reviews though, and he's taking the lead on scheduling those with the clients now. That feels like progress."
+],
+[
+"G",
+"That he is taking the lead on scheduling the quarterly business reviews feels like progress to you. You said on Friday 1 January that you would talk to Brian about him owning renewals. The latest useful day to act on that is Wednesday 6 January. What is your plan for having that conversation with him, and by when?"
+],
+[
+"P",
+"Yes, it does. I plan to talk to him about renewals at our check-in tomorrow. I'll make sure it happens then."
+],
+[
+"G",
+"You said that you plan to talk to Brian about renewals at your check-in tomorrow, Saturday 2 January.\n\nYou also said on Friday 1 January that you wish you had been more explicit about what you mean by \"owning the relationship.\" What does \"owning the relationship\" mean to you specifically, in terms of what Brian would do?"
+],
+[
+"P",
+"It means he would handle the pricing conversations. It means he would decide which clients we keep. And it means he would manage the renewals end-to-end."
+],
+[
+"G",
+"I need to make sure I am following your specific definition of \"owning the relationship.\" What will Brian do specifically in managing the renewals end-to-end?"
+],
+[
+"P",
+"He would initiate the renewal discussions. He would negotiate the terms. And he would close the agreements."
+],
+[
+"G",
+"And what will Brian do specifically to decide which clients you keep?"
+],
+[
+"P",
+"He would assess their profitability and their strategic value. Then he would make a recommendation to me."
+],
+[
+"G",
+"You said Brian would make a recommendation to you about which clients to keep. Before he can do that, which clients will he assess, and by when?"
+],
+[
+"P",
+"He would assess all five of the largest clients. I'd like him to do that before day ninety."
+],
+[
+"G",
+"Understood. You said you will talk to Brian about renewals at your check-in tomorrow, Saturday 2 January. That is in two days. What will you do if that conversation does not happen as planned?"
+],
+[
+"P",
+"I'll reschedule it for the next day. I'm committed to having that conversation with him."
+],
+[
+"G",
+"What would make rescheduling necessary?"
+],
+[
+"P",
+"If something urgent came up that needed my immediate attention. Or if he had a client emergency."
+],
+[
+"G",
+"I want to make sure I have a complete picture. What is your understanding of Brian's current strategy for deepening client relationships?"
+],
+[
+"P",
+"I don't know his current strategy. We haven't discussed it in detail yet."
+],
+[
+"G",
+"What specifically exists now that did not exist last period regarding Brian owning renewals?"
+]
+],
+"record": [
+[
+"PROGRESS",
+"I haven't had that conversation with him yet."
+],
+[
+"PROGRESS",
+"he's taking the lead on scheduling those with the clients now."
+],
+[
+"PROGRESS",
+"That feels like progress."
+],
+[
+"PROGRESS",
+"Yes, it does."
+],
+[
+"COMMITMENT",
+"I'll make sure it happens then."
+],
+[
+"COMMITMENT",
+"I plan to talk to him about renewals at our check-in tomorrow."
+],
+[
+"TERM",
+"It means he would manage the renewals end-to-end."
+],
+[
+"TERM",
+"It means he would handle the pricing conversations."
+],
+[
+"TERM",
+"It means he would decide which clients we keep."
+],
+[
+"TERM",
+"He would initiate the renewal discussions."
+],
+[
+"TERM",
+"He would negotiate the terms."
+],
+[
+"TERM",
+"He would close the agreements."
+],
+[
+"TERM",
+"He would make a recommendation to me."
+],
+[
+"TERM",
+"He would assess their profitability and their strategic value."
+],
+[
+"SUCCESS_DEFINITION",
+"He would assess all five of the largest clients. I'd like him to do that before day ninety."
+],
+[
+"PROGRESS",
+"I'm committed to having that conversation with him."
+],
+[
+"COMMITMENT",
+"I'll reschedule it for the next day."
+],
+[
+"PROGRESS",
+"If something urgent came up that needed my immediate attention. Or if he had a client emergency."
+],
+[
+"PROGRESS",
+"I don't know his current strategy. We haven't discussed it in detail yet."
+]
+]
+},
+{
+"n": 4,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou wrote on Friday 1 January, “I'm committed to having that conversation with him.” Did you have that conversation with him about renewals on Saturday 2 January?"
+],
+[
+"P",
+"No, I did not."
+],
+[
+"G",
+"You said that you would make sure the conversation happened. What stopped it from happening on Saturday 2 January?"
+],
+[
+"P",
+"I was not able to connect with him. He had a busy weekend planned."
+],
+[
+"G",
+"What was the plan for rescheduling it, since you said you would make sure it happened?"
+],
+[
+"P",
+"I will ask him about his availability this week when he checks in. I want to make sure I have his full attention for that conversation."
+],
+[
+"G",
+"What is the plan for rescheduling the conversation about renewals specifically?"
+],
+[
+"P",
+"It will be part of the broader conversation I have with him this week. I need to bring up renewals."
+],
+[
+"G",
+"You see that you said on Friday 1 January that you plan to talk to Brian about renewals at your check-in tomorrow, Saturday 2 January. Today is Friday 1 January, and you now say it will be part of a broader conversation you have with him this week. What specifically changed since then about your plan to talk to him about renewals?"
+],
+[
+"P",
+"Nothing has changed in my plan to talk to him about renewals. My check-ins with him are always broader conversations."
+],
+[
+"G",
+"You're right, your check-ins with him are always broader conversations.\n\nYou still plan to talk to Brian about renewals at your check-in with him this week. The latest useful day to act on the conversations about client relationships and renewals is Monday 11 January. I want to make sure the record is clear: From everything you have said, what have you decided?"
+],
+[
+"P",
+"I have decided that I need to talk to Brian about renewals, and I will do that when we have our check-in this week."
+],
+[
+"G",
+"When you say \"I have decided that I need to talk to Brian about renewals, and I will do that when we have our check-in this week\", what is \"that\"?"
+],
+[
+"P",
+"\"That\" is talking to Brian about renewals. I mean I will initiate the conversation about renewals during our check-in."
+],
+[
+"G",
+"Understood. What specifically will you say or do to initiate the conversation about renewals during your check-in with Brian?"
+],
+[
+"P",
+"I will tell him that owning the client relationships means owning the full commercial cycle, and that includes renewals and pricing. I will ask him what his plan is for those conversations."
+],
+[
+"G",
+"The latest useful day to act on resolving the two issues with Brian is Monday 11 January. Does what you plan to say to him this week address those issues?"
+],
+[
+"P",
+"I believe it does address the issues. I need him to fully own the commercial relationships, and that means he needs to understand the full scope of what that entails."
+],
+[
+"G",
+"That means you are confident that bringing up renewals as part of a broader conversation in your check-in this week will establish his ownership of renewals end-to-end, as well as ensure he understands that deepening client relationships is part of his role. What specifically exists from your conversation with him that would confirm this?"
+]
+],
+"record": [
+[
+"PROGRESS",
+"No, I did not."
+],
+[
+"PROGRESS",
+"I was not able to connect with him. He had a busy weekend planned."
+],
+[
+"COMMITMENT",
+"I will ask him about his availability this week when he checks in."
+],
+[
+"PROGRESS",
+"I want to make sure I have his full attention for that conversation."
+],
+[
+"TERM",
+"It will be part of the broader conversation I have with him this week."
+],
+[
+"TERM",
+"I need to bring up renewals."
+],
+[
+"PROGRESS",
+"Nothing has changed in my plan to talk to him about renewals. My check-ins with him are always broader conversations."
+],
+[
+"INTENT",
+"I have decided that I need to talk to Brian about renewals, and I will do that when we have our check-in this week."
+],
+[
+"COMMITMENT",
+"I will tell him that owning the client relationships means owning the full commercial cycle, and that includes renewals and pricing. I will ask him what his plan is for those conversations."
+],
+[
+"PROGRESS",
+"I believe it does address the issues. I need him to fully own the commercial relationships, and that means he needs to understand the full scope of what that entails."
+]
+]
+}
+]
+},
+{
+"key": "director",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+],
+[
+"P",
+"It's about me."
+],
+[
+"G",
+"Understood. This check-in is for you to build an honest picture of your work in the Engagement Director role.\n\nWhat did you understand your role in this to be-in your own words, before anyone else's version?"
+],
+[
+"P",
+"I understood my role to be managing the relationships with the five largest clients. I needed to keep them happy, report on their health, and escalate any problems."
+],
+[
+"G",
+"Which of those five clients are you working with first?"
+],
+[
+"P",
+"I have already started working with all five clients."
+],
+[
+"G",
+"What do you want to get out of this role-not what the organization wants, what do you want personally?"
+],
+[
+"P",
+"I want to ensure that these key client relationships are strong and that I can bring value to the company by maintaining them."
+],
+[
+"G",
+"That is a goal. What do you need to understand, learn?"
+],
+[
+"P",
+"I need to understand what else I can do to deepen these relationships."
+],
+[
+"G",
+"What exists now that defines \"deepen these relationships\"?"
+],
+[
+"P",
+"I don't know of anything that currently defines \"deepen these relationships.\""
+],
+[
+"G",
+"That means this is yours to define. What would you do first to define what \"deepening these relationships\" means in practice, and by when?"
+],
+[
+"P",
+"I would start by discussing it with each of the five clients. I can do this over the next two weeks."
+],
+[
+"G",
+"When you say \"I can do this over the next two weeks\", what is \"this\"?"
+],
+[
+"P",
+"\"This\" means I will discuss with each client what \"deepening the relationship\" means to them."
+],
+[
+"G",
+"You will discuss with each of the five clients what deepening the relationship means to them over the next two weeks. That gives a clear picture of your next action.Before we finish, what will you do about this, and by when?"
+],
+[
+"P",
+"I will schedule meetings with each of the five clients within the next two days to have these discussions."
+],
+[
+"G",
+"You understood your role to be managing the relationships with the five largest clients, needing to keep them happy, report on their health, and escalate any problems. You have already started working with all five of these clients.\n\nYou want to ensure that these key client relationships are strong and that you can bring value to the company by maintaining them. You need to understand what else you can do to deepen these relationships. You do not know of anything that currently defines \"deepen these relationships\".\n\nYou will discuss with each of the five clients what deepening the relationship means to them. You will schedule meetings with each of the five clients within the next two days to have these discussions.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"PROGRESS",
+"It's about me."
+],
+[
+"PROGRESS",
+"the five largest clients"
+],
+[
+"PROGRESS",
+"I have already started working with all five clients."
+],
+[
+"SUCCESS_DEFINITION",
+"I want to ensure that these key client relationships are strong and that I can bring value to the company by maintaining them."
+],
+[
+"PROGRESS",
+"I don't know of anything that currently defines \"deepen these relationships.\""
+],
+[
+"COMMITMENT",
+"I can do this over the next two weeks."
+],
+[
+"PROGRESS",
+"\"This\" means I will discuss with each client what \"deepening the relationship\" means to them."
+],
+[
+"COMMITMENT",
+"I will schedule meetings with each of the five clients within the next two days to have these discussions."
+]
+]
+},
+{
+"n": 2,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou wrote on Friday 1 January, “I have already started working with all five clients.” Since then, one person has submitted what they said. Today we are going to focus on what you understood your role in this to be before anyone else's version.\n\nWhat did you understand your role in this to be, in your own words, before anyone else's version?"
+],
+[
+"P",
+"I understood my role was to manage the relationships with the five largest clients. My aim was to keep them happy, report on their health, and escalate any problems."
+],
+[
+"G",
+"You said on Friday 1 January that you would schedule meetings with each of the five clients within two days. Did that happen?"
+],
+[
+"P",
+"Yes, I scheduled meetings with all five clients within two days, as I said I would."
+],
+[
+"G",
+"When are those meetings happening?"
+],
+[
+"P",
+"I have already had the first meetings with all five clients."
+],
+[
+"G",
+"What came out of those first meetings?"
+],
+[
+"P",
+"I gathered information on their current satisfaction and any immediate concerns. I also established a regular check-in cadence with each of them."
+],
+[
+"G",
+"Establishing a regular check-in cadence with all five clients is a clear step. There is probably something in writing that captures this. A brief, a plan, an email exchange. If you have it, attach it using the button at the bottom - I want to know what it shows.\n\nWhat did you learn about what else you can do to deepen these relationships?"
+],
+[
+"P",
+"I do not have a brief, plan, or email exchange to attach regarding the check-in cadence. I learned that proactively resolving issues before they escalate is a good way to deepen the relationships. I have already done this for two issues, which I resolved before the client raised them."
+],
+[
+"G",
+"Resolving two issues before the clients raised them is a strong start. What specifically were those issues, and for which clients?"
+],
+[
+"P",
+"I do not have those details to hand."
+],
+[
+"G",
+"Last time you told us: \"I can do this over the next two weeks.\"\n\nSince then: only one person has submitted their account for this period.\n\nToday we are going to: focus on what almost went wrong.\n\nWhat was the biggest challenge you faced in those first meetings that you held back?"
+],
+[
+"P",
+"I did not face any significant challenges in the first meetings that I held back. The meetings went smoothly."
+],
+[
+"G",
+"What specifically is your plan to \"deepen these relationships\" with each of the five clients, and by when will you have a clear plan for each?"
+],
+[
+"P",
+"My plan to deepen relationships is to continue proactive issue resolution and to ensure their ongoing satisfaction. I do not have a specific timeline for a formal plan for each client beyond what I am currently doing."
+],
+[
+"G",
+"So your plan to deepen these relationships is to keep doing what you are doing now. What would tell you that is working, specifically for each client?"
+],
+[
+"P",
+"I would know it is working if their satisfaction levels remain high, and if there are fewer escalations. I would also track positive feedback from them. This applies to all five clients."
+],
+[
+"G",
+"You mentioned proactive issue resolution and tracking positive feedback for all five clients. Which of those conversations was with someone who can actually decide, with the budget and the authority?"
+]
+],
+"record": [
+[
+"SUCCESS_DEFINITION",
+"My aim was to keep them happy, report on their health, and escalate any problems."
+],
+[
+"PROGRESS",
+"I understood my role was to manage the relationships with the five largest clients."
+],
+[
+"PROGRESS",
+"Yes, I scheduled meetings with all five clients within two days, as I said I would."
+],
+[
+"PROGRESS",
+"I have already had the first meetings with all five clients."
+],
+[
+"PROGRESS",
+"I gathered information on their current satisfaction and any immediate concerns."
+],
+[
+"PROGRESS",
+"I also established a regular check-in cadence with each of them."
+],
+[
+"PROGRESS",
+"I have already done this for two issues, which I resolved before the client raised them."
+],
+[
+"PROGRESS",
+"I learned that proactively resolving issues before they escalate is a good way to deepen the relationships."
+],
+[
+"PROGRESS",
+"I do not have those details to hand."
+],
+[
+"PROGRESS",
+"I did not face any significant challenges in the first meetings that I held back. The meetings went smoothly."
+],
+[
+"PROGRESS",
+"My plan to deepen relationships is to continue proactive issue resolution and to ensure their ongoing satisfaction. I do not have a specific timeline for a formal plan for each client beyond what I am currently doing."
+],
+[
+"PROGRESS",
+"I would know it is working if their satisfaction levels remain high, and if there are fewer escalations. I would also track positive feedback from them. This applies to all five clients."
+]
+]
+},
+{
+"n": 3,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou said you proactively resolved two issues for clients and gathered information on client satisfaction and concerns, and that you had the first meetings with all five clients. What does \"deepening the relationship\" mean to each of those five largest clients?"
+],
+[
+"P",
+"I reported the resolution of two issues. I reported the client satisfaction and concerns. I had the first meetings with all five clients. \"Deepening the relationship\" has not come up with any of them."
+],
+[
+"G",
+"What steps are you taking to understand and implement each client's definition of a deeper relationship?"
+],
+[
+"P",
+"I am not taking steps to understand or implement that. It is not part of my current role."
+],
+[
+"G",
+"I see. I had understood your role to be managing the relationships with the five largest clients, keeping them happy, reporting on their health, and taking problems to someone more senior. Is that still how you understand your role?"
+],
+[
+"P",
+"Yes, that is still how I understand my role. I focus on keeping them happy and reporting on health. I escalate problems when they arise."
+],
+[
+"G",
+"You mentioned proactively resolving two issues for clients. Can you tell me when you reported the resolution of those issues?"
+],
+[
+"P",
+"I reported the resolution of the two issues in the health report for all five clients. I sent that in on Thursday."
+],
+[
+"G",
+"So you sent the health report with the resolution of those two issues on Thursday. What is the next action for you on those two issues, and by when?"
+],
+[
+"P",
+"My next action is to continue monitoring the client's satisfaction to ensure the issues remain resolved. I will do that as part of my ongoing health checks. There is no specific deadline for that."
+],
+[
+"G",
+"When you say \"I will do that as part of my ongoing health checks\", what is \"that\"?"
+],
+[
+"P",
+"\"That\" means continuing to monitor the client's satisfaction regarding those specific issues. I want to ensure they remain resolved."
+],
+[
+"G",
+"What exists now that shows you are continuing to monitor their satisfaction with those two issues?"
+],
+[
+"P",
+"I have made a note to follow up on these specific points in my next client check-ins. That is what exists now."
+],
+[
+"G",
+"Who else would see that note, and when?"
+],
+[
+"P",
+"Nobody else would see that note. It is for my own reference. I would refer to it during my next client check-ins."
+],
+[
+"G",
+"You named a problem without being asked. Most people wait to be caught - that is the honesty this depends on.\n\nSo this is your read of it, rather than something that has been confirmed elsewhere yet. What specific actions are you taking to take the conversations with the five largest clients off Amina?"
+],
+[
+"P",
+"I am not taking specific actions to take conversations with clients off Amina. I have been attending all meetings with her. I assume she wants to lead them."
+],
+[
+"G",
+"I understand that you have been attending meetings with Amina.\n\nWhen you say you assume Amina wants to lead those conversations, what specifically makes you think that?"
+]
+],
+"record": [
+[
+"PROGRESS",
+"I reported the client satisfaction and concerns."
+],
+[
+"PROGRESS",
+"I reported the resolution of two issues."
+],
+[
+"PROGRESS",
+"\"Deepening the relationship\" has not come up with any of them."
+],
+[
+"PROGRESS",
+"I had the first meetings with all five clients."
+],
+[
+"PROGRESS",
+"I am not taking steps to understand or implement that. It is not part of my current role."
+],
+[
+"PROGRESS",
+"I reported the resolution of the two issues in the health report for all five clients. I sent that in on Thursday."
+],
+[
+"PROGRESS",
+"My next action is to continue monitoring the client's satisfaction to ensure the issues remain resolved. I will do that as part of my ongoing health checks. There is no specific deadline for that."
+],
+[
+"PROGRESS",
+"I have made a note to follow up on these specific points in my next client check-ins."
+],
+[
+"PROGRESS",
+"Nobody else would see that note. It is for my own reference. I would refer to it during my next client check-ins."
+],
+[
+"PROGRESS",
+"I am not taking specific actions to take conversations with clients off Amina."
+],
+[
+"PROGRESS",
+"I assume she wants to lead them."
+],
+[
+"PROGRESS",
+"I have been attending all meetings with her."
+]
+]
+},
+{
+"n": 4,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou wrote on Friday 1 January, “I will schedule meetings with each of the five clients within the next two days to have these discussions.” Did you do that?"
+],
+[
+"P",
+"Yes, I did. I scheduled all five meetings by Sunday, January 3."
+],
+[
+"G",
+"What does \"deepening the relationship\" mean to you for each of these clients?"
+],
+[
+"P",
+"For me, it means understanding their business better and making sure they are happy with our service. It means looking for ways to improve what we do for them."
+],
+[
+"G",
+"That is what it means for you generally. What does it mean specifically for each of the five clients?"
+],
+[
+"P",
+"I have not yet defined specific relationship deepening goals for each of the five clients. My focus has been on maintaining their current satisfaction and addressing any issues proactively."
+],
+[
+"G",
+"That focus on current satisfaction and proactive issue resolution is clear. What steps are you taking to initiate conversations with clients about deepening relationships, beyond resolving issues?"
+],
+[
+"P",
+"I am not initiating those specific conversations myself. I have attended all meetings with Amina, and I have assumed she would lead those discussions if they were required."
+],
+[
+"G",
+"What you are describing means you are waiting for Amina to lead those conversations. You said on Friday 1 January that you are not taking steps to understand or implement deepening relationships with clients because you see it as outside your current role.\n\nWhat you were hired to do includes owning the relationships with the five largest clients and taking those conversations off Amina within ninety days. That includes understanding what \"deepening the relationship\" means. What is your understanding of that brief?"
+],
+[
+"P",
+"My understanding of the brief is that I own the client relationships to keep them happy, report on their health, and escalate problems. I have been doing that. I have provided a health report for all five, a QBR deck, and resolved two issues before the clients raised them. I understood that taking conversations off Amina meant managing the day-to-day interactions. I did not understand that \"owning the relationships\" meant discussing pricing or renewals, as I have never done that."
+],
+[
+"G",
+"You said you are not taking specific actions to take conversations with clients off Amina, and you assume she wants to lead them. You have also mentioned that discussing pricing or renewals is outside what you have done before.\n\nWhat specifically exists from your work that shows Amina can now step away from leading the client discussions, in any area, not just pricing or renewals?"
+],
+[
+"P",
+"I have taken over preparing all the materials for client meetings. I have also been the primary point of contact for day-to-day queries from the clients. I have handled all their immediate needs. I believe this shows I am capable of managing the interactions."
+],
+[
+"G",
+"Which of your conversations was with someone who can actually decide, with the budget and the authority?"
+],
+[
+"P",
+"I have not had any direct conversations about budget or authority with any of the clients. My interactions have been focused on service delivery and issue resolution with the primary contacts they have provided."
+],
+[
+"G",
+"You understand your interactions have focused on service delivery and issue resolution. What actions will you take to begin engaging with those who hold the budget and authority within each of the five client organizations, and by when?"
+],
+[
+"P",
+"I will review my notes from past meetings and client communications to identify potential contacts who might have budget or authority. I will then discuss with Amina the best approach to engage these individuals. I will do this within the next week."
+],
+[
+"G",
+"You will identify potential contacts with budget or authority and then discuss with Amina the approach for engaging them within the next week.\n\nI also have that you said \"Nobody else would see that note. It is for my own reference. I would refer to it during my next client check-ins.\" Can you share something that shows it, such as a document, a photo or a slip?"
+],
+[
+"P",
+"I cannot share a document, photo, or slip of that note. It was a mental note I made for my own reference during my client check-ins."
+],
+[
+"G",
+"You understand that was a mental note for your own reference.\n\nYou also said earlier, \"I reported the resolution of two issues.\" Can you share something that shows it, such as a document, a photo, or a slip?"
+]
+],
+"record": [
+[
+"PROGRESS",
+"I scheduled all five meetings by Sunday, January 3."
+],
+[
+"PROGRESS",
+"I have not yet defined specific relationship deepening goals for each of the five clients."
+],
+[
+"PROGRESS",
+"My focus has been on maintaining their current satisfaction and addressing any issues proactively."
+],
+[
+"PROGRESS",
+"I believe this shows I am capable of managing the interactions."
+],
+[
+"PROGRESS",
+"I have taken over preparing all the materials for client meetings."
+],
+[
+"PROGRESS",
+"I have also been the primary point of contact for day-to-day queries from the clients."
+],
+[
+"PROGRESS",
+"I have handled all their immediate needs."
+],
+[
+"PROGRESS",
+"My interactions have been focused on service delivery and issue resolution with the primary contacts they have provided."
+],
+[
+"PROGRESS",
+"I have not had any direct conversations about budget or authority with any of the clients."
+],
+[
+"COMMITMENT",
+"I will review my notes from past meetings and client communications to identify potential contacts who might have budget or authority. I will then discuss with Amina the best approach to engage these individuals. I will do this within the next week."
+],
+[
+"PROGRESS",
+"I cannot share a document, photo, or slip of that note."
+],
+[
+"PROGRESS",
+"It was a mental note I made for my own reference during my client check-ins."
+]
+]
+}
+]
+}
+]
+},
+{
+"chats": "2.5 chats",
+"scenario": "renewal",
+"cadence": "MONTHLY",
+"timelineDays": 45,
+"people": [
+{
+"key": "coo",
+"isLead": true,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nThe contract period with our logistics partner is ending. What was the original arrangement with them?"
+],
+[
+"P",
+"I need to know if I want to renew, so let's get on with it.\n\nThey handle all our shipping and warehousing. The original arrangement was that they would hit a 98% on-time delivery rate."
+],
+[
+"G",
+"What actually happened against that original definition of a 98% on-time delivery rate for all shipping and warehousing?"
+],
+[
+"P",
+"The record shows 19% of deliveries were late."
+],
+[
+"G",
+"19% of deliveries were late. \n\nWhat is your honest read of whether renewal makes sense and on what terms?"
+],
+[
+"P",
+"My honest read is that we should be looking to move suppliers. 19% late is not acceptable."
+],
+[
+"G",
+"What does success look like from where you sit?"
+],
+[
+"P",
+"Success is getting back to that 98% on-time delivery rate. Anything less is a problem."
+],
+[
+"G",
+"What would have to exist for you to know this is working?"
+],
+[
+"P",
+"I'd need to see the on-time delivery numbers consistently at 98% or better. And fewer complaints from customers about late shipments."
+],
+[
+"G",
+"It sounds like the late deliveries and customer complaints are connected. If you could change one thing in the next contract to ensure that 98% on-time delivery rate, what would it be?"
+],
+[
+"P",
+"I would want a penalty clause for anything above a 2% late delivery rate. We need to incentivise them to perform."
+],
+[
+"G",
+"What else would be in your ideal new arrangement for the logistics contract?"
+],
+[
+"P",
+"I'd want more transparency in their reporting. I want to see the root causes of the delays, not just the numbers."
+],
+[
+"G",
+"More transparency on root causes would give you a clearer picture of what is going wrong. Is there anything else you would want in that new arrangement?"
+],
+[
+"P",
+"Yes, I'd want a dedicated account manager who can actually make decisions, not just pass on messages."
+],
+[
+"G",
+"You have described needing a dedicated account manager who can make decisions, and more transparency in reporting the root causes of delays, alongside a penalty for late deliveries. Those are all things that define what a better relationship would look like.\n\nBefore we finish, what will you do with this, and by when?"
+],
+[
+"P",
+"I'll factor all this into the negotiation strategy. I want to have a clear position before I even meet them. That will be by the end of next week."
+],
+[
+"G",
+"I have that you said the record shows 19% of deliveries were late against the original arrangement of a 98% on-time delivery rate for all shipping and warehousing.\n\nYou said success is getting back to that 98% on-time delivery rate, and you would need to see the on-time delivery numbers consistently at 98% or better, and fewer complaints from customers about late shipments.\n\nYou said you would want a penalty clause for anything above a 2% late delivery rate in the next contract. You also want more transparency in their reporting to see the root causes of delays, and a dedicated account manager who can make decisions.\n\nYou will factor all of this into the negotiation strategy to have a clear position by the end of next week.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"TERM",
+"They handle all our shipping and warehousing. The original arrangement was that they would hit a 98% on-time delivery rate."
+],
+[
+"PROGRESS",
+"I need to know if I want to renew, so let's get on with it."
+],
+[
+"PROGRESS",
+"The record shows 19% of deliveries were late."
+],
+[
+"PROGRESS",
+"19% late is not acceptable."
+],
+[
+"INTENT",
+"My honest read is that we should be looking to move suppliers."
+],
+[
+"SUCCESS_DEFINITION",
+"Success is getting back to that 98% on-time delivery rate."
+],
+[
+"PROGRESS",
+"I'd need to see the on-time delivery numbers consistently at 98% or better. And fewer complaints from customers about late shipments."
+],
+[
+"TERM",
+"I would want a penalty clause for anything above a 2% late delivery rate."
+],
+[
+"TERM",
+"I'd want more transparency in their reporting. I want to see the root causes of the delays, not just the numbers."
+],
+[
+"TERM",
+"I'd want a dedicated account manager who can actually make decisions, not just pass on messages."
+],
+[
+"COMMITMENT",
+"I'll factor all this into the negotiation strategy. I want to have a clear position before I even meet them. That will be by the end of next week."
+]
+]
+}
+]
+},
+{
+"key": "wh",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+],
+[
+"P",
+"I work alongside the people it's about, but I'm also involved."
+],
+[
+"G",
+"Understood. What did you understand your role in this to be - in your own words, before anyone else's version?"
+],
+[
+"P",
+"I thought I was giving my account of how the year went with our logistics partner, from my perspective."
+],
+[
+"G",
+"That is what I need. How would you describe their on-time delivery record for the year?"
+],
+[
+"P",
+"They've been consistently late since March, when the cut-off changed."
+],
+[
+"G",
+"The cut-off changed in March and they have been consistently late since then. How much of an impact has that had on your operations?"
+],
+[
+"P",
+"It's significant. Their trucks are scheduled for a 2 p.m. handover, but the new picking line means we're still packing at that time."
+],
+[
+"G",
+"What specifically has been the impact of still packing at 2 p.m. when their trucks are scheduled for handover?"
+],
+[
+"P",
+"It means their trucks arrive to a half-packed dock."
+],
+[
+"G",
+"When their trucks are scheduled for handover?"
+],
+[
+"P",
+"Yes, at 2 p.m."
+],
+[
+"G",
+"So they are scheduled for 2 p.m but arrive to a half-packed dock. What would make that different?"
+],
+[
+"P",
+"If their schedule was updated to reflect the 5 p.m. cut-off."
+],
+[
+"G",
+"Is there anything else about the schedule or handovers that has caused problems this year?"
+],
+[
+"P",
+"No, it's really just been the 2 p.m. scheduling against the 5 p.m. cut-off since March."
+],
+[
+"G",
+"What was the single biggest failure or problem the logistics partner created this year?"
+],
+[
+"P",
+"The ongoing issue of their trucks arriving at 2 p.m. to a half-packed dock, ever since the cut-off moved to 5 p.m. in March."
+],
+[
+"G",
+"You said that since March, when the cut-off changed, your logistics partner has been consistently late. Their trucks are scheduled for a 2 p.m. handover, but the new picking line means you are still packing at that time, and their trucks arrive to a half-packed dock. You said that the single biggest problem the logistics partner created this year is the ongoing issue of their trucks arriving at 2 p.m to a half-packed dock, ever since the cut-off moved to 5 p.m in March. You also said that if their schedule was updated to reflect the 5 p.m. cut-off, it would make a difference.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"PROGRESS",
+"our logistics partner"
+],
+[
+"PROGRESS",
+"They've been consistently late since March, when the cut-off changed."
+],
+[
+"PROGRESS",
+"It's significant."
+],
+[
+"PROGRESS",
+"Their trucks are scheduled for a 2 p.m. handover, but the new picking line means we're still packing at that time."
+],
+[
+"PROGRESS",
+"It means their trucks arrive to a half-packed dock."
+],
+[
+"PROGRESS",
+"Yes, at 2 p.m."
+],
+[
+"PROGRESS",
+"If their schedule was updated to reflect the 5 p.m. cut-off."
+],
+[
+"PROGRESS",
+"it's really just been the 2 p.m. scheduling against the 5 p.m. cut-off since March."
+],
+[
+"PROGRESS",
+"No, it's really just been the 2 p.m."
+],
+[
+"PROGRESS",
+"The ongoing issue of their trucks arriving at 2 p.m. to a half-packed dock, ever since the cut-off moved to 5 p.m. in March."
+]
+]
+}
+]
+},
+{
+"key": "acct",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+],
+[
+"P",
+"This check-in is about the contract with our logistics partner."
+],
+[
+"G",
+"Understood. This check-in is about the logistics partner contract, so I need what you said of how the year went.\n\nWhat did you understand your role in this to be, in your own words, before anyone else's version?"
+],
+[
+"P",
+"I'm the account manager for the relationship, so I look after our interactions with them."
+],
+[
+"G",
+"What was the original arrangement?"
+],
+[
+"P",
+"The original arrangement was for them to handle our logistics, picking up and delivering our products."
+],
+[
+"G",
+"What were you expected to deliver in that arrangement?"
+],
+[
+"P",
+"I was expected to maintain a good working relationship and ensure things ran smoothly from our end."
+],
+[
+"G",
+"What did you actually deliver?"
+],
+[
+"P",
+"I maintained regular contact and addressed issues as they came up."
+],
+[
+"G",
+"Where did it fall short?"
+],
+[
+"P",
+"I believe I delivered everything I was expected to."
+],
+[
+"G",
+"What would renewal need to look like for it to make sense from your side?"
+],
+[
+"P",
+"From my side, a renewal would need to maintain good service levels and perhaps address some of the minor issues that have come up."
+],
+[
+"G",
+"I noticed you mentioned you \"maintained regular contact and addressed issues as they came up\" in describing how the relationship has actually worked. Can you give me an example of a specific issue you addressed?"
+],
+[
+"P",
+"One issue that comes to mind is when they raised concerns about our handover times."
+],
+[
+"G",
+"And what happened then?"
+],
+[
+"P",
+"I received their complaints about it, yes."
+],
+[
+"G",
+"I am trying to understand what happened to resolve that concern about handover times. Did you change anything on your end?"
+]
+],
+"record": []
+}
+]
+}
+]
+},
+{
+"chats": "2.5 chats",
+"scenario": "sales",
+"cadence": "FORTNIGHTLY",
+"timelineDays": 90,
+"people": [
+{
+"key": "manager",
+"isLead": true,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nI want to get a clear picture of what is happening with credit sales this period. What specific goals do you have for credit sales this quarter?"
+],
+[
+"P",
+"We're aiming for 40 approved facilities and N120 million disbursed."
+],
+[
+"G",
+"Forty approved facilities and N120 million disbursed.\n\nFor those goals, what is the number you are aiming for and by when?"
+],
+[
+"P",
+"That's the target for the quarter."
+],
+[
+"G",
+"That is the target for the quarter. What specific number are you aiming for by when for the approved facilities and for the disbursed amount?"
+],
+[
+"P",
+"We are aiming for 40 approved facilities and N120 million disbursed by the end of the quarter."
+],
+[
+"G",
+"Who is responsible for each of those goals, and if it is a shared goal, what is your share?"
+],
+[
+"P",
+"The whole team is responsible for both of those goals. I oversee the team."
+],
+[
+"G",
+"I have that. What is your part in making sure the team hits those goals?"
+],
+[
+"P",
+"My part is managing the team to achieve those numbers."
+],
+[
+"G",
+"What does \"managing the team to achieve those numbers\" mean you will do specifically?"
+],
+[
+"P",
+"It means I'll make sure they're bringing in the deals and getting them approved and disbursed."
+],
+[
+"G",
+"Making sure the team brings in deals, gets them approved, and disbursed. For each of the 40 approved facilities and the N120 million disbursed, have Femi, Kwame, and Ngozi been told their numbers yet?"
+],
+[
+"P",
+"I haven't set individual numbers for them yet."
+],
+[
+"G",
+"What would exist at the end of the quarter that would tell you this was met? For instance, something like a report with a final count, or confirmation from finance that the N120 million has been disbursed."
+],
+[
+"P",
+"There would be a report with the final count of approved facilities and confirmation from finance about the disbursed amount."
+],
+[
+"G",
+"You are aiming for 40 approved facilities and N120 million disbursed by the end of the quarter. You said your team is responsible for both of these goals and you oversee the team. You manage the team to achieve those numbers, which means you will make sure they are bringing in the deals and getting them approved and disbursed.\n\nYou have not set individual numbers yet for Femi, Kwame, and Ngozi.\n\nAt the end of the quarter, a report with the final count of approved facilities and confirmation from finance about the disbursed amount would show that the goals were met.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"SUCCESS_DEFINITION",
+"We're aiming for 40 approved facilities..."
+],
+[
+"SUCCESS_DEFINITION",
+"...N120 million disbursed."
+],
+[
+"SUCCESS_DEFINITION",
+"That's the target for the quarter."
+],
+[
+"PROGRESS",
+"The whole team is responsible for both of those goals."
+],
+[
+"INTENT",
+"I haven't set individual numbers for them yet."
+],
+[
+"PROGRESS",
+"There would be a report with the final count of approved facilities and confirmation from finance about the disbursed amount."
+]
+]
+},
+{
+"n": 2,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nLast time you told us that there would be a report with the final count of approved facilities and confirmation from finance about the disbursed amount. Today we are going to focus on what you wish had been different so far.\n\nWhat do you wish had been different in getting that report?"
+],
+[
+"P",
+"I wish I had chased it up earlier; I just approved the pipeline reports as they came in."
+],
+[
+"G",
+"You approved the pipeline reports as they came in and wish you had chased up the report earlier. What was happening that kept you from chasing it up?"
+],
+[
+"P",
+"The market has been really tough, and the credit committee has been slow, so I have been focusing on pushing things through."
+],
+[
+"G",
+"The market has been tough, and the credit committee has been slow, so you have been focusing on pushing things through.\n\nFor that same facility, what is stopping its conversion?"
+],
+[
+"P",
+"I'm not clear which facility you mean; I haven't seen the final report yet."
+],
+[
+"G",
+"I'm not referring to the final report. I am asking about the facilities in your pipeline that you are pushing through.\n\nIs anything stopping the conversion of any of those facilities?"
+],
+[
+"P",
+"Yes, the slow credit committee is stopping the conversion for some of them."
+],
+[
+"G",
+"Understood. When did you first notice the credit committee slowing things down?"
+],
+[
+"P",
+"I noticed it pretty early in the quarter, around week two."
+],
+[
+"G",
+"You noticed the credit committee slowing things down around week two of the quarter. That means this has been an issue for a while.What was the original turnaround time you expected from the credit committee when the quarter began?"
+],
+[
+"P",
+"I expected a turnaround of about 48 hours, same as last quarter."
+],
+[
+"G",
+"You expected a 48-hour turnaround from the credit committee, similar to last quarter. You also mentioned that you have been focusing on pushing things through.\n\nWhat exists now that would not exist if you had not been pushing things through with the credit committee this period?"
+],
+[
+"P",
+"More approved facilities would be stuck waiting, and the disbursed amount would be even lower."
+],
+[
+"G",
+"More facilities would be stuck and the disbursed amount would be lower if you had not been pushing the credit committee.\n\nWhen you said last time that there would be a report with the final count of approved facilities and confirmation from finance about the disbursed amount, where did you expect that turnaround figure of 48 hours to come from, whose records, which system, or who reads it?"
+],
+[
+"P",
+"I expected it from a report from Finance; they usually send one at the end of the month."
+],
+[
+"G",
+"When you say end of the month, do you mean 31 January 2027?"
+],
+[
+"P",
+"Yes, I mean the end of the first month of the quarter."
+],
+[
+"G",
+"I see. So that report from Finance with the final count of approved facilities and confirmation about the disbursed amount would cover work up to 31 January.\n\nHow many approved facilities are in the pipeline across the team right now?"
+]
+],
+"record": [
+[
+"PROGRESS",
+"I wish I had chased it up earlier; I just approved the pipeline reports as they came in."
+],
+[
+"PROGRESS",
+"The market has been really tough"
+],
+[
+"PROGRESS",
+"the credit committee has been slow"
+],
+[
+"WORRY",
+"I haven't seen the final report yet."
+],
+[
+"WORRY",
+"the slow credit committee is stopping the conversion for some of them."
+],
+[
+"TIMEFRAME",
+"I noticed it pretty early in the quarter, around week two."
+],
+[
+"PROGRESS",
+"I expected a turnaround of about 48 hours, same as last quarter."
+],
+[
+"PROGRESS",
+"More approved facilities would be stuck waiting, and the disbursed amount would be even lower."
+],
+[
+"PROGRESS",
+"I expected it from a report from Finance"
+],
+[
+"PROGRESS",
+"they usually send one at the end of the month."
+],
+[
+"TIMEFRAME",
+"Yes, I mean the end of the first month of the quarter."
+]
+]
+},
+{
+"n": 3,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou wrote on Friday 1 January, “I expected it from a report from Finance; they usually send one at the end of the month.” What happened with the final report with the count of approved facilities and the disbursed amount from Finance?"
+],
+[
+"P",
+"I haven't received that report yet. I expected it from Finance at the end of the month, as I said on Friday."
+],
+[
+"G",
+"What have you done about getting the final report since you raised it today?"
+],
+[
+"P",
+"I haven't had a chance to follow up on that yet."
+],
+[
+"G",
+"You mentioned that eleven of Ngozi's files are stuck with the credit committee, some for over 30 days, and that her escalation to the Head of Credit has not been answered. Today, Friday 1 January, is the latest useful day to act on getting a decision on those files. From everything you have said, what have you decided?"
+],
+[
+"P",
+"I haven't decided anything specific about Ngozi's files yet. My focus has been on the overall team performance and the market."
+],
+[
+"G",
+"I see. What will you do about getting a decision on those eleven files, and by when?"
+],
+[
+"P",
+"I'll speak to Ngozi about those files. I'll aim to do that by the end of today."
+],
+[
+"G",
+"When you say \"I'll aim to do that by the end of today\", what is \"that\"?"
+],
+[
+"P",
+"\"That\" is speaking to Ngozi about the eleven files that are stuck."
+],
+[
+"G",
+"You will speak to Ngozi about the eleven stuck files by the end of today, Friday 1 January. What is the date you will have the credit sales numbers for each person by?"
+],
+[
+"P",
+"I haven't set a date for getting the individual credit sales numbers."
+],
+[
+"G",
+"I have what I need for this check-in. Your report is ready now. Speak soon."
+],
+[
+"P",
+"Alright, speak soon."
+],
+[
+"G",
+"You have not yet received the final report with the count of approved facilities and the disbursed amount from Finance, which you expected at the end of the month. You have not yet followed up on that.\n\nYou have not yet decided anything specific about Ngozi's eleven files that are stuck with the credit committee, some for over 30 days. Her escalation to the Head of Credit has not been answered.\n\nYou have not set a date for getting the individual credit sales numbers for each person.\n\nYou will speak to Ngozi about the eleven files that are stuck by the end of today, Friday 1 January.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"WORRY",
+"I haven't received that report yet. I expected it from Finance at the end of the month"
+],
+[
+"PROGRESS",
+"I haven't had a chance to follow up on that yet."
+],
+[
+"INTENT",
+"I haven't decided anything specific about Ngozi's files yet."
+],
+[
+"PROGRESS",
+"My focus has been on the overall team performance and the market."
+],
+[
+"COMMITMENT",
+"I'll speak to Ngozi about those files. I'll aim to do that by the end of today."
+],
+[
+"PROGRESS",
+"\"That\" is speaking to Ngozi about the eleven files that are stuck."
+],
+[
+"PROGRESS",
+"I haven't set a date for getting the individual credit sales numbers."
+]
+]
+}
+]
+},
+{
+"key": "femi",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nThis check-in is for getting your credit sales goals for this quarter clear and on record. What are you trying to achieve this quarter in terms of credit sales?"
+],
+[
+"P",
+"I am working to achieve twelve approved facilities this quarter."
+],
+[
+"G",
+"Understood. For each of those twelve approved facilities, what is the specific number you are aiming for, and by when?"
+],
+[
+"P",
+"I am aiming for an average of N10 million for each of the twelve facilities. So that would be N120 million total. I want to have this by the end of the quarter."
+],
+[
+"G",
+"What day is the end of the quarter for you?"
+],
+[
+"P",
+"I am not sure of the exact date, but it is in three weeks from now."
+],
+[
+"G",
+"So the end of the quarter is three weeks from now. Who on the team could confirm the exact end date of the quarter?"
+],
+[
+"P",
+"I can ask Bisi or Yusuf."
+],
+[
+"G",
+"You can ask Bisi or Yusuf for the exact date. When you have it, let me know the specific day that marks the end of the quarter."
+],
+[
+"P",
+"Okay, I will."
+],
+[
+"G",
+"Is anything you need waiting on someone else right now?"
+],
+[
+"P",
+"No, I have everything I need."
+],
+[
+"G",
+"Who is responsible for making sure each of those twelve facilities is approved?"
+],
+[
+"P",
+"I am responsible for getting them approved."
+],
+[
+"G",
+"What specifically would tell you, and anyone else, that those twelve facilities are approved and the N120 million has been disbursed?"
+],
+[
+"P",
+"I will have the approval letters for each facility, and the disbursement confirmations for the N120 million."
+],
+[
+"G",
+"I have those details on what success looks like for your N120 million target.\n\nWhat is strong in what you shared is how specific you have been about what you need to achieve and how it will be evidenced.\n\nTo sharpen this further, I am still waiting for the exact end date of the quarter. Knowing that precise date will help frame everything else.\n\nWho are the customers you have worked with since we last spoke?"
+],
+[
+"P",
+"I have worked with forty-six businesses."
+],
+[
+"G",
+"Forty-six businesses is a good number to be working with. Which of them are furthest along in the process?"
+]
+],
+"record": [
+[
+"SUCCESS_DEFINITION",
+"I am working to achieve twelve approved facilities this quarter."
+],
+[
+"SUCCESS_DEFINITION",
+"I am aiming for an average of N10 million for each of the twelve facilities. So that would be N120 million total. I want to have this by the end of the quarter."
+],
+[
+"TIMEFRAME",
+"it is in three weeks from now."
+],
+[
+"PROGRESS",
+"Yusuf"
+],
+[
+"PROGRESS",
+"Bisi"
+],
+[
+"COMMITMENT",
+"Okay, I will."
+],
+[
+"PROGRESS",
+"No, I have everything I need."
+],
+[
+"PROGRESS",
+"I am responsible for getting them approved."
+],
+[
+"PROGRESS",
+"I will have the approval letters for each facility, and the disbursement confirmations for the N120 million."
+],
+[
+"PROGRESS",
+"I have worked with forty-six businesses."
+]
+]
+},
+{
+"n": 2,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nHi Femi. Last time you said you would let me know the specific day that marks the end of the quarter, and that you had worked with forty-six businesses; did you confirm the quarter end date, and what is the current stage of each of those forty-six businesses?"
+],
+[
+"P",
+"No, I haven't confirmed the quarter end date yet.\n\nOut of the forty-six businesses, I have taken thirty-one applications. The other fifteen are still considering."
+],
+[
+"G",
+"Understood. What is the current stage of those thirty-one applications?"
+],
+[
+"P",
+"I am still working on collecting the bank statements for all thirty-one applications. That is the next step for them."
+],
+[
+"G",
+"That is a lot of bank statements to collect. When do you expect to have all thirty-one collected?"
+],
+[
+"P",
+"I'm following up with the customers. They are a bit slow in providing them. I'm working on getting them in as soon as possible."
+],
+[
+"G",
+"You are following up with the customers for the bank statements. What specifically will you do if they are still slow in providing them by, say, next Tuesday?"
+],
+[
+"P",
+"I will call them again and remind them about the documents. I also plan to offer to visit their businesses to help them gather the statements if needed."
+],
+[
+"G",
+"Making those calls and offering to visit their businesses shows you are committed to getting the thirty-one applications processed.\n\nWhat is the current stage of the other fifteen businesses that are still considering?"
+],
+[
+"P",
+"I am following up with them too. I am checking if they have any questions and trying to encourage them to submit an application."
+],
+[
+"G",
+"You are actively following up with the fifteen businesses, checking for questions, and encouraging applications.\n\nLet's turn to the twelve approved facilities and the N120 million in disbursements. Last time you said you would have the approval letters for each facility, and the disbursement confirmations for the N120 million. Did you get those approval letters and disbursement confirmations?"
+],
+[
+"P",
+"No, I haven't received those approval letters or disbursement confirmations. I'm waiting for them to be sent to me."
+],
+[
+"G",
+"Who specifically are you waiting for them from?"
+],
+[
+"P",
+"I am waiting for them from the credit team."
+],
+[
+"G",
+"You're waiting for the credit team to send the approval letters and disbursement confirmations. Is there anything you can do to move that along?"
+],
+[
+"P",
+"I can send them an email to follow up again."
+],
+[
+"G",
+"When you say \"I can send them an email to follow up again\", what is \"them\"?"
+],
+[
+"P",
+"\"Them\" is the credit team."
+],
+[
+"G",
+"You are waiting on the credit team for the approval letters and disbursement confirmations. What will you do if they are still slow in providing those by, say, next Tuesday?"
+]
+],
+"record": [
+[
+"PROGRESS",
+"Out of the forty-six businesses, I have taken thirty-one applications. The other fifteen are still considering."
+],
+[
+"PROGRESS",
+"I am still working on collecting the bank statements for all thirty-one applications. That is the next step for them."
+],
+[
+"PROGRESS",
+"I'm following up with the customers."
+],
+[
+"WORRY",
+"They are a bit slow in providing them. I'm working on getting them in as soon as possible."
+],
+[
+"COMMITMENT",
+"I will call them again and remind them about the documents."
+],
+[
+"COMMITMENT",
+"I also plan to offer to visit their businesses to help them gather the statements if needed."
+],
+[
+"PROGRESS",
+"I am following up with them too. I am checking if they have any questions and trying to encourage them to submit an application."
+],
+[
+"WORRY",
+"No, I haven't received those approval letters or disbursement confirmations. I'm waiting for them to be sent to me."
+],
+[
+"PROGRESS",
+"the credit team."
+],
+[
+"COMMITMENT",
+"I can send them an email to follow up again."
+]
+]
+},
+{
+"n": 3,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nHi Femi. What happened with the 31 applications you were collecting bank statements for?"
+],
+[
+"P",
+"Hi. I've collected six of those bank statements. I'm working on getting the rest."
+],
+[
+"G",
+"That means six of the 31 applications now have their bank statements. What has happened with the 15 businesses you said were still considering?"
+],
+[
+"P",
+"I have followed up with them. Three of them are now completing applications."
+],
+[
+"G",
+"Three of those 15 businesses are now completing applications. What happened with the approval letters and disbursement confirmations you were waiting for from the credit team?"
+],
+[
+"P",
+"I am still waiting for them."
+],
+[
+"G",
+"What have you done about getting those approval letters and disbursement confirmations, and by when will you have an answer?"
+],
+[
+"P",
+"I sent a reminder email to the credit team. I hope to hear back from them by the end of the week."
+],
+[
+"G",
+"What day is the end of the week for you?"
+],
+[
+"P",
+"Friday."
+],
+[
+"G",
+"You sent a reminder email to the credit team, and you are waiting to hear back by Friday. What have you tried besides the email to move this forward?"
+],
+[
+"P",
+"I have not tried anything else."
+],
+[
+"G",
+"What will you do if you do not hear back from the credit team by Friday?"
+],
+[
+"P",
+"I will send another email."
+],
+[
+"G",
+"I see you plan to send another email if you do not hear back by Friday. What would you do to get an answer more quickly?"
+],
+[
+"P",
+"I could try calling them."
+],
+[
+"G",
+"You said you would call the customers to remind them about the documents. Did it happen?"
+],
+[
+"P",
+"Yes, I called them."
+],
+[
+"G",
+"You also said you would offer to visit their businesses to help them gather the statements if needed. Did that happen?"
+]
+],
+"record": [
+[
+"PROGRESS",
+"I've collected six of those bank statements."
+],
+[
+"WORRY",
+"I'm working on getting the rest."
+],
+[
+"PROGRESS",
+"Of the fifteen businesses that were considering applying, three are now completing applications."
+],
+[
+"PROGRESS",
+"Three of them are now completing applications."
+],
+[
+"PROGRESS",
+"I have followed up with them."
+],
+[
+"WORRY",
+"I am still waiting for them."
+],
+[
+"PROGRESS",
+"I hope to hear back from them by the end of the week."
+],
+[
+"PROGRESS",
+"I sent a reminder email to the credit team."
+],
+[
+"TIMEFRAME",
+"Friday."
+],
+[
+"PROGRESS",
+"I have not tried anything else."
+],
+[
+"COMMITMENT",
+"I will send another email."
+],
+[
+"PROGRESS",
+"I could try calling them."
+],
+[
+"PROGRESS",
+"Yes, I called them."
+]
+]
+}
+]
+},
+{
+"key": "ngozi",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nThis record is about understanding what you are working to achieve for credit sales this quarter, and how that is going. How many facilities have you had approved this quarter?"
+],
+[
+"P",
+"I have had six facilities approved this quarter."
+],
+[
+"G",
+"That is six approved facilities this quarter. What is the total value of these facilities?"
+],
+[
+"P",
+"The total value of these facilities is N19m."
+],
+[
+"G",
+"That is N19m across six approved facilities. Who else on the team is involved with these facilities?"
+],
+[
+"P",
+"I am the only one involved with these six facilities."
+],
+[
+"G",
+"You have that you are the only one involved with these six facilities. What would tell you and anyone else looking that this was met?"
+],
+[
+"P",
+"I am working to achieve 14 approved facilities this quarter."
+],
+[
+"G",
+"What is the smallest thing that would show the approval of these 14 facilities?"
+],
+[
+"P",
+"An approval letter for each facility."
+],
+[
+"G",
+"For that same facility, what is stopping its conversion?"
+],
+[
+"P",
+"I don't have a specific facility in mind for that question. I'm talking about my overall target."
+],
+[
+"G",
+"Understood. What is the total amount you have disbursed this quarter?"
+],
+[
+"P",
+"I have disbursed N19m this quarter."
+],
+[
+"G",
+"There is probably something in writing that captures this, like a document or a screenshot. If you have it, attach it using the button at the bottom.\n\nHow many facilities are currently sales not yet closed?"
+],
+[
+"P",
+"I don't have a document to attach right now. I have eleven complete files sitting at the credit committee."
+],
+[
+"G",
+"Eleven complete files at the credit committee. That is something specific.\n\nThinking of your most important stuck facility among those eleven, has the last follow-up you planned for it happened?"
+],
+[
+"P",
+"I have chased the committee four times in writing for these eleven files. The oldest one was submitted 34 days ago."
+],
+[
+"G",
+"What was the most recent thing you heard back from the committee about those files?"
+]
+],
+"record": []
+},
+{
+"n": 2,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nHi Ngozi. What has happened with the eleven files since then?"
+],
+[
+"P",
+"Nothing has moved with the eleven files. They are still with the credit committee."
+],
+[
+"G",
+"What date will you have an answer by for those files?"
+],
+[
+"P",
+"I don't have a date for when those files will be approved. I've chased the committee four times in writing, and I escalated it to the Head of Credit. Nobody has replied to me."
+],
+[
+"G",
+"What have you tried besides writing?"
+],
+[
+"P",
+"I escalated it to the Head of Credit. I sent him an email to his official address. I have not had a reply."
+],
+[
+"G",
+"What else have you tried to get a reply from the Head of Credit, besides that one email?"
+],
+[
+"P",
+"I have not tried anything else. I am waiting for a reply to my escalation."
+],
+[
+"G",
+"You named a problem upward, to the people it is hardest to name it to. That counts.\n\nIt sounds as though there is a blockage that goes beyond those eleven files. If you could change one thing about how this works here-one thing outside your direct control, what would it be?"
+],
+[
+"P",
+"I would want the credit committee to have a service level agreement for file approvals. Something with clear timelines."
+],
+[
+"G",
+"What would be a reasonable timeline for them to respond to a file?"
+],
+[
+"P",
+"Two business days for a complete file. Seven business days for approval or rejection."
+],
+[
+"G",
+"That gives a clear picture of what you expect.\n\nWhich of the six facilities you had approved this quarter, by name, are approved for N19m?"
+],
+[
+"P",
+"The N19m is the total for all six approved facilities, not for a single one."
+],
+[
+"G",
+"Understood. What is the name of each of those six facilities?"
+],
+[
+"P",
+"I don't have the individual names of the facilities with me right now. They are in the system."
+],
+[
+"G",
+"What will you do to get the names of those facilities from the system, and by when?"
+],
+[
+"P",
+"I can pull them from my records in the system. I will have them for you by tomorrow's check-in."
+],
+[
+"G",
+"That works. Is there anything else about the six approved facilities or the eleven files with the credit committee that you want to add today?"
+]
+],
+"record": []
+},
+{
+"n": 3,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nNgozi, all six approved facilities is marked won for ₦19,000,000, and no payment record is filed for it yet. What is the signed order or payment record for those six approved facilities?"
+],
+[
+"P",
+"I have that down as N19m. I have not received the payment records myself, you should ask the finance department."
+],
+[
+"G",
+"You said you have the N19,000,000 down, but you have not received the payment records yourself and I should ask the finance department. What did you expect to happen with those payment records, and by when?"
+],
+[
+"P",
+"I expected them to be filed by the finance department once payment was made. I don't know the exact timeline for that."
+],
+[
+"G",
+"That check-in is tomorrow, Saturday 2 January. Have you been able to get those names?"
+],
+[
+"P",
+"No, I have not. I asked for them on Tuesday, and again yesterday morning. I was told they were busy."
+],
+[
+"G",
+"It sounds like you asked for the names of the facilities on Tuesday and again yesterday morning, and were told the finance department was busy. That is what you reported last time as well, for the names of the six approved facilities that make up the ₦19,000,000.\n\nWhat is the customer's need for the eleven files, in their own words?"
+],
+[
+"P",
+"The customers need working capital for their businesses. They expressed a need for funds to purchase inventory and expand operations."
+],
+[
+"G",
+"What is the budget the customer stated for the eleven files?"
+],
+[
+"P",
+"The customers did not state a specific budget. They applied for the facilities we offer."
+],
+[
+"G",
+"Understood. Who decides on the eleven files?"
+],
+[
+"P",
+"The credit committee decides on the eleven files."
+],
+[
+"G",
+"The credit committee has all the information about these eleven files, and you are waiting on them to decide. Is there anything you could tell me about what those customers will do if they do not hear back by a certain day?"
+],
+[
+"P",
+"I don't know what the customers will do. They are waiting to hear back."
+],
+[
+"G",
+"You mentioned that you asked for the names of the six approved facilities on Tuesday and yesterday morning, and were told the finance department was busy. What is your next step to get those names?"
+],
+[
+"P",
+"I will follow up with Finance again this morning. If I don't get them, I will escalate to my line manager."
+],
+[
+"G",
+"When you say \"If I don't get them, I will escalate to my line manager\", what is \"them\"?"
+],
+[
+"P",
+"\"Them\" refers to the names of the six approved facilities."
+],
+[
+"G",
+"You plan to escalate if you don't get the names of the six approved facilities from Finance. What are you hoping your line manager will do to help get those names?"
+]
+],
+"record": []
+}
+]
+},
+{
+"key": "kwame",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nWhat credit sales are you working on for this quarter?"
+],
+[
+"P",
+"I'm working on 22 credit sales this quarter."
+],
+[
+"G",
+"What number of approved facilities do you aim for, and by when?"
+],
+[
+"P",
+"I'm aiming for 14 approved facilities by the end of the quarter."
+],
+[
+"G",
+"What will tell you, and anyone else, that these goals are met? For instance, something like a signed document for each approved facility, or a confirmation email for the disbursed amount."
+],
+[
+"P",
+"Well, for the approved facilities, it's really about having that final approval documentation. For the disbursed amounts, it'll be the confirmation of funds hitting the client's account."
+],
+[
+"G",
+"The final approval documentation for each facility and the confirmation of funds hitting the client's account for disbursed amounts will show these goals are met.\n\nHow many facilities are currently in your pipeline for those 22 credit sales you mentioned?"
+],
+[
+"P",
+"All 22 of them are in my pipeline."
+],
+[
+"G",
+"Thinking of your most important stuck facility, has the last follow-up you planned happened?"
+],
+[
+"P",
+"Yes, it has."
+],
+[
+"G",
+"For that same facility, what is stopping its conversion?"
+],
+[
+"P",
+"It's waiting on some additional documentation from the client."
+],
+[
+"G",
+"What specifically are you waiting for from the client?"
+],
+[
+"P",
+"I'm waiting for their updated business registration certificate."
+],
+[
+"G",
+"There is probably something in writing that captures this. A brief, a plan, an email exchange. If you have it, attach it using the button at the bottom - I want to know what it shows.For the updated business registration certificate, what is the next step you will take and by when?"
+],
+[
+"P",
+"I'll call the client tomorrow morning to follow up on it."
+],
+[
+"G",
+"When you say \"I'll call the client tomorrow morning to follow up on it\", what is \"it\"?"
+],
+[
+"P",
+"\"It\" is the updated business registration certificate."
+],
+[
+"G",
+"You have named the updated business registration certificate as the thing you are waiting for to convert that facility. What else is still missing for that facility to convert, besides the certificate?"
+]
+],
+"record": []
+},
+{
+"n": 2,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nHi Kwame. What do you wish had been different about how those 22 credit sales moved forward after you put them in your pipeline?"
+],
+[
+"P",
+"Hi. I really wish they had all gone through as approved facilities. That would have been amazing."
+],
+[
+"G",
+"It sounds like you wish the approval process for all 22 credit sales had been smoother. What specifically made it difficult for them to move through to approval?"
+],
+[
+"P",
+"Well, I'm now understanding that a lot of them weren't actually \"credit sales\" in the way that counts for this target. I'm embarrassed I misunderstood that. I was counting applications taken as sales. So that's what made it difficult."
+],
+[
+"G",
+"I appreciate your honesty about how you were counting the applications. That helps clarify what happened.\n\nLast time you said you would call the client on Saturday 2 January to follow up on the updated business registration certificate. Did that call happen?"
+],
+[
+"P",
+"No, that call didn't happen. I didn't actually have a client with that particular document issue last time."
+],
+[
+"G",
+"My apologies, you are right. There was no client with that document issue mentioned last time.\n\nLast time you also said you were waiting on additional documentation from the client for a credit sale, specifically their updated business registration certificate. Is that still where it stands?"
+],
+[
+"P",
+"I do not know. I have three approved facilities, and I am not waiting on additional documentation from any of those clients."
+],
+[
+"G",
+"That helps clarify where things stand for the three approved facilities.\n\nYou mentioned that you are now understanding that many of what you counted as credit sales weren't actually \"credit sales\" in the way that counts for this target. Is there anything about those specific conversations or applications that felt like a success, even if they don't count towards the target now?"
+],
+[
+"P",
+"Yes, I think so. For me, just getting those applications in felt like a success because it meant I was engaging with a lot of potential clients and getting them interested in what we offer."
+],
+[
+"G",
+"You wrote on Friday 1 January, Well, I'm now understanding that a lot of them weren't actually credit sales in the way that counts for this target. Since you now understand that many of them aren't \"credit sales\" in the way that counts for this target, what is next for those 22 applications you were working on?"
+],
+[
+"P",
+"I need to go through all of them properly and see which ones are actual credit sales that could still go through for approval. I'll focus on those ones now."
+],
+[
+"G",
+"I have that for the 22 credit sales you put in your pipeline, you wish they had all gone through as approved facilities. You said you were counting applications taken as sales and that made it difficult for them to move through to approval. You said that you now understand a lot of them were not actually \"credit sales\" in the way that counts for this target.\n\nYou said that for you, just getting those applications in felt like a success because it meant you were engaging with a lot of potential clients and getting them interested in what you offer.\n\nFor the client whose updated business registration certificate you were to follow up on, you said that call did not happen. You confirmed you do not have a client with that particular document issue.\n\nYou said you have three approved facilities, and you are not waiting on additional documentation from any of those clients.\n\nNext, you need to go through all 22 applications properly and see which ones are actual credit sales that could still go through for approval. You will focus on those ones.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": []
+},
+{
+"n": 3,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nKwame, three approved facilities is marked won, and no payment record is filed for it yet. What shows it is won?"
+],
+[
+"P",
+"Yes, that is correct. I have won three facilities so far. The customers have signed the agreements and they are good to go."
+],
+[
+"G",
+"I understand you have won three facilities, and the customers have signed the agreements. Could you provide the signed order or payment record for those three approved facilities?"
+],
+[
+"P",
+"I don't have those records. Our team assistant, Bola, usually handles those. I can ask her to send them over."
+],
+[
+"G",
+"When you say \"I can ask her to send them over\", what is \"them\"?"
+],
+[
+"P",
+"The signed agreements and the payment records for the three approved facilities."
+],
+[
+"G",
+"You are saying that Bola has the signed agreements and payment records for the three approved facilities, and you can ask her to send them. This is something Bola handles, and not you. I have that.\n\nYour last check-in mentioned you would go through all 22 applications to see which ones are actual credit sales that could still be approved. Did that happen?"
+],
+[
+"P",
+"Yes, I did go through them. It was quite a bit of work, but it was helpful to see where everything stands."
+],
+[
+"G",
+"What did you find when you reviewed your 22 applications to identify the actual credit sales?"
+],
+[
+"P",
+"I found that a few of them were still active and could move forward. There were some that just needed a little push to get to the next stage."
+],
+[
+"G",
+"When you say \"a few of them were still active and could move forward\" and \"some that just needed a little push,\" which ones are those specifically?"
+],
+[
+"P",
+"I don't have the specific names in front of me right now, but I can look them up and get back to you. I remember making notes on them."
+],
+[
+"G",
+"That is what I need. I also need to understand what you mean by \"a little push to get to the next stage.\" What does that look like specifically for these applications?"
+],
+[
+"P",
+"It means following up with the customers for missing documents, or clarifying some details with our credit team. Just typical things to move an application along."
+],
+[
+"G",
+"For the signed agreements and payment records for the three approved facilities, will you ask Bola to send those over, and by when?"
+],
+[
+"P",
+"Yes, I will ask Bola to send those over today. I'll follow up with her to make sure she sends them."
+],
+[
+"G",
+"That clarifies what is needed from Bola. What will you do to get the specific names of the applications you mentioned that are still active and need a push, and by when?\n\nThank you, Kwame. I have noted that you will ask Bola to send \"those\" today and follow up with her."
+],
+[
+"P",
+"I'll go through my notes from when I reviewed the applications and identify those specific ones. I should have that for you by the end of tomorrow."
+],
+[
+"G",
+"The three approved facilities are marked as won. You confirmed that you have won three facilities, that the customers have signed the agreements, and they are good to go.\n\nBola has the signed agreements and payment records for the three approved facilities, and she handles them. You will ask Bola to send these over today and follow up with her to make sure she sends them.\n\nYou went through all 22 applications to see which ones are actual credit sales that could still be approved. You found that a few of them were still active and could move forward, and some needed a push to get to the next stage. A push means following up with the customers for missing documents, or clarifying some details with your credit team.\n\nYou will go through your notes from when you reviewed the applications and identify the specific applications that are still active and need a push. You should have that by the end of tomorrow.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": []
+}
+]
+}
+]
+},
+{
+"chats": "3.8 chats",
+"scenario": "realign",
+"cadence": "FORTNIGHTLY",
+"timelineDays": 45,
+"people": [
+{
+"key": "lead",
+"isLead": true,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou set this check-in up after seeing work start on pricing, an integration, and referrals despite setting retention as the priority in July. What do you believe the team is currently trying to achieve today?"
+],
+[
+"P",
+"I believe the team is currently trying to achieve retention."
+],
+[
+"G",
+"You believe retention is the focus, but three other workstreams were running three weeks ago.\n\nWhat did you do, or step back from, that let those three projects get started alongside it?"
+],
+[
+"P",
+"I don't know that I stepped back from anything. I made the priority clear in July, and it was in a document too."
+],
+[
+"G",
+"A written priority in July still left room for pricing, an integration, and referrals to start up by autumn.\n\nBetween July and those three projects appearing, what specific checks or reviews did you hold to see what everyone was actually working on?"
+],
+[
+"P",
+"I didn't hold specific checks or reviews. I trusted that my team understood the priority I communicated."
+],
+[
+"G",
+"Trusting the July message was enough meant there were no reviews between then and now to catch when things drifted.\n\nWhat work have you done on pricing?"
+],
+[
+"P",
+"I haven't done any work on pricing."
+],
+[
+"G",
+"Seeing work on pricing happen without your involvement shows how quietly a team can set its own direction once reviews stop.\n\nFor this to be working in a month, what would have to be true, and which part of that is yours to move?"
+],
+[
+"P",
+"For it to be working in a month, the team would need to be solely focused on retention. My part is to ensure that focus."
+],
+[
+"G",
+"A single focus on retention needs something concrete to test it against-like dropping the other three tracks or setting a specific retention number. What will you put in front of the team to establish that, and when?"
+],
+[
+"P",
+"I will reinforce the retention priority in the next team meeting. I will also ask each person about their work when they check in."
+],
+[
+"G",
+"Reinforcing the priority out loud and asking each person about their work directly puts you back in the middle of where their time actually goes.\n\nWho arranged the team meeting?"
+],
+[
+"P",
+"I don't know who arranged the team meeting. I assume it's our regular one."
+],
+[
+"G",
+"Assuming it is on the calendar leaves the timing open, especially if bringing the team back to retention depends on that conversation happening soon.\n\nWhen will you check the calendar to confirm that meeting is set?"
+],
+[
+"P",
+"I will check the calendar after this check-in."
+],
+[
+"G",
+"You made retention the priority in July and set it down in a document, and you held no specific checks or reviews between July and the work starting on pricing, an integration, and referrals. You have done no work on pricing yourself.\n\nWhat comes next is that you will check the calendar after this check-in to see that the regular team meeting is set, though you do not know who arranged it. In that next team meeting, you will reinforce the retention priority so the team is solely focused on it. You will also ask each person about their work when they check in.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"PROGRESS",
+"I made the priority clear in July, and it was in a document too."
+],
+[
+"PROGRESS",
+"I don't know that I stepped back from anything."
+],
+[
+"PROGRESS",
+"I didn't hold specific checks or reviews. I trusted that my team understood the priority I communicated."
+],
+[
+"PROGRESS",
+"I haven't done any work on pricing."
+],
+[
+"COMMITMENT",
+"For it to be working in a month, the team would need to be solely focused on retention. My part is to ensure that focus. I will reinforce the retention priority in the next team meeting. I will also ask each person about their work when they check in."
+],
+[
+"PROGRESS",
+"I don't know who arranged the team meeting. I assume it's our regular one."
+],
+[
+"COMMITMENT",
+"I will check the calendar after this check-in."
+]
+]
+}
+]
+},
+{
+"key": "a",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nI want to understand what you see as the main focus of the team right now and how your own work fits into it.\n\nWhat do you believe the team is currently trying to achieve as its main priority?"
+],
+[
+"P",
+"I believe the team's main priority is retention. I have that down from what was said in July."
+],
+[
+"G",
+"Where did that come from in July?"
+],
+[
+"P",
+"I heard in July that retention was the one priority."
+],
+[
+"G",
+"Retention was what came out of July, then. With that as the focus, what work have you spent your time on over the last three weeks?"
+],
+[
+"P",
+"I have been working on building the referral scheme."
+],
+[
+"G",
+"Building a referral scheme when the priority is retention is an interesting turn. What did you do, or choose not to do, that led you to take that work on?"
+],
+[
+"P",
+"The CEO asked me for the referral scheme in a corridor conversation on September 2nd. He said it was urgent. I started working on it that day."
+],
+[
+"G",
+"A direct ask in the corridor calling it urgent explains how it landed on your desk. When the referral scheme came in like that, what conversation happened about how it fit alongside the retention focus?"
+],
+[
+"P",
+"No conversation happened that I know of. I assumed Omar knew."
+],
+[
+"G",
+"An urgent corridor ask from the CEO, taken straight into delivery, while assuming Omar was already in the loop.\n\nIf I asked B and C right now what the team's main priority is today, what do you think they would say?"
+],
+[
+"P",
+"I don't know what Brian or Clara would say. I only know what I was told in July."
+],
+[
+"G",
+"You have been building an urgent ask from the CEO while holding July's retention goal as the priority, without anyone confirming whether Omar knew. What work have you done on pricing?"
+],
+[
+"P",
+"I have not done any work on pricing."
+],
+[
+"G",
+"You took on the referral work directly from the CEO, held retention as the team's anchor from July, and pricing was not yours.\n\nWhat work have you done on the new integration?"
+],
+[
+"P",
+"I have not done any work on a new integration."
+],
+[
+"G",
+"Omar saw pricing, an integration, and referrals all moving over the last three weeks, but the referral scheme was the only piece that touched your desk. For this whole setup to be working properly a month from now, what would have to be true as something we could check?"
+],
+[
+"P",
+"I would need to know what the actual priority is for the team."
+],
+[
+"G",
+"Knowing what the priority actually is means having it agreed in the open rather than carried over from July or handed down in a corridor. Before we finish, what will you do about this, and by when?"
+]
+],
+"record": [
+[
+"PROGRESS",
+"I believe the team's main priority is retention. I have that down from what was said in July."
+],
+[
+"PROGRESS",
+"I heard in July that retention was the one priority."
+],
+[
+"PROGRESS",
+"I have been working on building the referral scheme."
+],
+[
+"PROGRESS",
+"The CEO asked me for the referral scheme in a corridor conversation on September 2nd. He said it was urgent."
+],
+[
+"PROGRESS",
+"I started working on it that day."
+],
+[
+"PROGRESS",
+"No conversation happened that I know of. I assumed Omar knew."
+],
+[
+"PROGRESS",
+"Clara"
+],
+[
+"PROGRESS",
+"Brian"
+],
+[
+"PROGRESS",
+"I have not done any work on pricing."
+],
+[
+"PROGRESS",
+"I have not done any work on a new integration."
+],
+[
+"PROGRESS",
+"I would need to know what the actual priority is for the team."
+]
+]
+}
+]
+},
+{
+"key": "b",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nI am checking in with each person individually to hear what you understand the team's main focus to be right now.\n\nWhat do you believe the team is currently trying to achieve as its main priority?"
+],
+[
+"P",
+"I believe our main priority is pricing."
+],
+[
+"G",
+"You think pricing is where the focus lies.\n\nWhere did you get that understanding?"
+],
+[
+"P",
+"The CEO mentioned it to me at a dinner, saying it was \"the thing that would move the needle\". I took that as pretty clear direction."
+],
+[
+"G",
+"A dinner conversation can carry a lot of weight, especially from that level.\n\nWhat did you do, or not do, that helped get the work on pricing to where it is today?"
+],
+[
+"P",
+"I've been working on it for the last three weeks myself."
+],
+[
+"G",
+"Three weeks of putting your own hours into it shows you took it seriously.\n\nWhat do you believe the others on the team would say the main priority is right now?"
+],
+[
+"P",
+"I don't know what they would say the main priority is."
+],
+[
+"G",
+"Three weeks of focused work on pricing without knowing where the rest of the team stands means you might be running ahead alone.\n\nFor this work on pricing to be genuinely working in a month, what would have to be true as something someone could check?"
+],
+[
+"P",
+"I'd have to have a new pricing structure ready to go."
+],
+[
+"G",
+"A pricing structure ready to go is the shape of it, but someone outside would need to know what \"ready\" means to them. What does that look like in practice, a document with the new tiers and numbers, or something already running in the product?"
+],
+[
+"P",
+"A document with the new tiers and numbers would be \"ready\" in my mind."
+],
+[
+"G",
+"A document with the tiers and numbers gives a clear end point for what you are building.\n\nBefore we finish, what will you do next on this, and by when?"
+],
+[
+"P",
+"I'll keep working on the pricing structure document. I'll aim to have it ready by the end of next week."
+],
+[
+"G",
+"You have been working on pricing yourself for the last three weeks, following a dinner where the CEO mentioned it as \"the thing that would move the needle\". You do not know what the others on the team would name as the main priority.\n\nNext, you will keep working on the pricing structure document with the new tiers and numbers, aiming to have it ready by the end of next week.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": []
+}
+]
+},
+{
+"key": "c",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nI want to understand what you believe the team is currently trying to achieve and how you see the work right now. What do you believe the team's main priority is today?"
+],
+[
+"P",
+"I believe the team's main priority is retention. I have that down from what was said in July."
+],
+[
+"G",
+"What did you do, or not do, that helped get the team's work to where it is today?"
+],
+[
+"P",
+"I have been working on the retention priority. I have not asked the others about what they are doing."
+],
+[
+"G",
+"Holding to the July priority while not checking what others are building is how different tracks quietly open up. What specific work have you focused on in these last three weeks to move retention forward?"
+],
+[
+"P",
+"I have been working on the technical side of the retention project. This has involved setting up the infrastructure and developing the initial features for it."
+],
+[
+"G",
+"You have been working on the technical side of the retention project, which you have taken as the team's main priority from what was said in July. For that project, you set up the infrastructure, developed the initial features, and did not ask the others about what they are doing.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": []
+}
+]
+}
+]
+},
+{
+"chats": "3.8 chats",
+"scenario": "seniorhire",
+"cadence": "FORTNIGHTLY",
+"timelineDays": 90,
+"people": [
+{
+"key": "ceo",
+"isLead": true,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou brought in an Engagement Director to take over your five largest client relationships within ninety days.\n\nWhat would have to exist for you to know this hire is working and step out of those five client meetings?"
+],
+[
+"P",
+"I would need to see him actively leading the conversations. I'd need to feel confident he has a good grasp of what each client needs. And I would need him to actually say, \"I've got this, you don't need to be there.\""
+],
+[
+"G",
+"What tangible sign would show you he has that grasp, before you leave him to run them alone?"
+],
+[
+"P",
+"I think it would be him bringing ideas to me for those clients. Things like pricing or what we offer."
+],
+[
+"G",
+"Waiting for him to bring ideas leaves you guessing whether he will drive things or wait for your cue. Right now, has he started taking ownership and pushing those conversations forward, or is he waiting to be told what to do?"
+],
+[
+"P",
+"He's definitely taking ownership. He's been really proactive in scheduling meetings and getting updates. I just haven't seen him initiate those deeper commercial discussions yet."
+],
+[
+"G",
+"Scheduling the check-ins is motion; steering the pricing is the job. Who set up those meetings?"
+],
+[
+"P",
+"He did. He set up all the initial client meetings too."
+],
+[
+"G",
+"Scheduling those meetings himself shows he is not waiting on logistics, but taking over the commercial discussions is the real handover test. What specifically have you told him about having to lead those five client relationships alone by day ninety, and in what words?"
+],
+[
+"P",
+"I told him I wanted him to \"own the relationships.\" I said it in his interview. I haven't really said much more about it since then."
+],
+[
+"G",
+"\"Own the relationships\" in an interview leaves ninety days and the commercial calls completely to his imagination. What did he say or ask when you laid that out to him?"
+],
+[
+"P",
+"He didn't really say much. He just nodded and said he understood."
+],
+[
+"G",
+"Thank you, but nothing specific came in this time.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"PROGRESS",
+"I would need to see him actively leading the conversations. I'd need to feel confident he has a good grasp of what each client needs. And I would need him to actually say, \"I've got this, you don't need to be there.\""
+],
+[
+"PROGRESS",
+"I think it would be him bringing ideas to me for those clients. Things like pricing or what we offer."
+],
+[
+"PROGRESS",
+"He's definitely taking ownership. He's been really proactive in scheduling meetings and getting updates. I just haven't seen him initiate those deeper commercial discussions yet."
+],
+[
+"PROGRESS",
+"He did. He set up all the initial client meetings too."
+],
+[
+"PROGRESS",
+"I told him I wanted him to \"own the relationships.\" I said it in his interview. I haven't really said much more about it since then."
+],
+[
+"PROGRESS",
+"He didn't really say much. He just nodded and said he understood."
+]
+]
+},
+{
+"n": 2,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou wrote on Friday 1 January, “I just haven't seen him initiate those deeper commercial discussions yet.” Have you talked with him since then about what owning those relationships and the commercial discussions actually looks like?"
+],
+[
+"P",
+"No, I haven't. I've been waiting for this check-in to think about it."
+],
+[
+"G",
+"What specific commercial milestones do you need him to hit before you can stop attending those client meetings?"
+],
+[
+"P",
+"I need him to lead the pricing conversations, manage renewals, and make recommendations about which clients we should keep."
+],
+[
+"G",
+"Leading pricing conversations, managing renewals, and recommending which clients to keep makes the target concrete. When will you sit down with him to lay out those handover expectations directly?"
+],
+[
+"P",
+"I will do that this week. I'll make sure it's clear what I expect."
+],
+[
+"G",
+"Putting those three concrete milestones in front of him this week changes this from an unspoken expectation into an agreed standard. Which day this week will you have that conversation with him?"
+],
+[
+"P",
+"I'll aim for Thursday. I have a gap then."
+],
+[
+"G",
+"You have not yet talked with him about what owning those relationships and commercial discussions looks like, having waited for this check-in to think about it.\n\nNext, you will aim to sit down with him on Thursday to lay out your handover expectations directly and make it clear what you expect, specifically that he needs to lead the pricing conversations, manage renewals, and make recommendations about which clients to keep before you can stop attending those client meetings.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"PROGRESS",
+"No, I haven't. I've been waiting for this check-in to think about it."
+],
+[
+"COMMITMENT",
+"I need him to lead the pricing conversations, manage renewals, and make recommendations about which clients we should keep. I will do that this week. I'll make sure it's clear what I expect. I'll aim for Thursday."
+]
+]
+},
+{
+"n": 3,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou noted that you need him to lead pricing conversations, manage renewals, and make recommendations about which clients to keep, aiming to make that clear on Thursday 7 January.\n\nHave you had that conversation with the Engagement Director yet to set out those three expectations?"
+],
+[
+"P",
+"No, I haven't had that conversation yet. I had intended to, but it didn't happen."
+],
+[
+"G",
+"Until you name those three areas, he is working to his own read of what owning the relationships means.\n\nWhat specific date will you sit down with him to lay out leading pricing, managing renewals, and recommending which clients to keep?"
+],
+[
+"P",
+"I don't have a specific date for that meeting. I need to schedule it."
+],
+[
+"G",
+"Scheduling it is what turns that into something he can actually act on.\n\nBefore we finish, what specific date this coming week will you put that meeting in the diary with the Engagement Director?"
+],
+[
+"P",
+"I will put it in the diary for Tuesday afternoon."
+],
+[
+"G",
+"The conversation with the Engagement Director to set out your expectations around leading pricing conversations, managing renewals, and making recommendations about which clients to keep did not happen as intended.\n\nYou have no date yet for the meeting itself, which you need to schedule.\n\nOn Tuesday afternoon, you will put that meeting with the Engagement Director in the diary.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"PROGRESS",
+"No, I haven't had that conversation yet. I had intended to, but it didn't happen. I don't have a specific date for that meeting. I need to schedule it."
+],
+[
+"COMMITMENT",
+"I will put it in the diary for Tuesday afternoon."
+]
+]
+},
+{
+"n": 4,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou told me you need him to lead pricing conversations, manage renewals, and make recommendations about which clients to keep, but you had not set a specific date for that meeting.\n\nHave you put the meeting in the diary for Tuesday 5 January afternoon yet?"
+],
+[
+"P",
+"No, I have not. I have not set a specific date for that meeting."
+],
+[
+"G",
+"When you do sit down with him, what exact points about pricing and renewals will you walk through so he knows what to take over?"
+],
+[
+"P",
+"I will explain that pricing conversations, renewal negotiations, and decisions about which clients we want to keep are now his responsibility. I will also make sure he understands how our pricing structure works and what our current renewal rates are."
+],
+[
+"G",
+"Where do you or does someone else need to step in if this handover does not happen by day ninety?"
+],
+[
+"P",
+"I will need to step in myself if this handover doesn't happen by day ninety."
+],
+[
+"G",
+"You have not put the meeting in the diary yet, and you have not set a specific date for it.\n\nNext, when you sit down with him, you will explain that pricing conversations, renewal negotiations, and decisions about which clients you want to keep are now his responsibility, and you will make sure he understands how your pricing structure works and what your current renewal rates are. If this handover does not happen by day ninety, you will need to step in yourself.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"PROGRESS",
+"No, I have not. I have not set a specific date for that meeting."
+],
+[
+"COMMITMENT",
+"I will also make sure he understands how our pricing structure works and what our current renewal rates are."
+],
+[
+"PROGRESS",
+"his responsibility"
+],
+[
+"PROGRESS",
+"I will need to step in myself if this handover doesn't happen by day ninety."
+]
+]
+}
+]
+},
+{
+"key": "director",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+],
+[
+"P",
+"This check-in is about me."
+],
+[
+"G",
+"This check-in is here to build your own version of what you were brought in to do, independently and in your own words.\n\nWhat did you understand your role in this to be?"
+],
+[
+"P",
+"I understood my role to be account management for our five largest clients. This means keeping them happy, reporting on their account health, and escalating any problems."
+],
+[
+"G",
+"Keeping them happy and reporting account health is one way to hold an account, while taking over the relationship and making the calls on it is another.\n\nWhat do you mean to tackle first with those five clients?"
+],
+[
+"P",
+"I have already been tackling the account health. I have a health report for all five clients and a QBR deck ready. I have also resolved two issues before the client even raised them."
+],
+[
+"G",
+"Having a health report and the QBR decks ready gets what you said would show it in place.\n\nWhat feels completely clear to you about what you own with those five clients right now?"
+],
+[
+"P",
+"I own the client relationships and making sure they are satisfied. I also own identifying and resolving any issues that come up."
+],
+[
+"G",
+"Owning the relationships and solving problems as they come up puts the day-to-day handling with you.\n\nIs anything you need from others waiting or blocking you on those five accounts right now?"
+],
+[
+"P",
+"No, there is nothing blocking me right now on those five accounts."
+],
+[
+"G",
+"Nothing blocking you right now gives you a clear run at all five accounts.\n\nBy day ninety, can you take over those five client meetings entirely so nobody else needs to be in the room?"
+],
+[
+"P",
+"I have attended every meeting with Amina so far. I assumed she wanted to lead them. If I am to take over those client meetings entirely, I will need clarification on leading those conversations, including discussions about pricing or renewals."
+],
+[
+"G",
+"Assuming Amina wanted to lead because she was in the room kept pricing and renewals with her. What is the single first conversation about pricing or renewals you mean to take over?"
+],
+[
+"P",
+"I have not discussed price or renewal with anybody yet. I don't believe that is my role."
+],
+[
+"G",
+"Keeping pricing and renewals outside your remit leaves that whole commercial half of those five accounts with Amina.\n\nWhat will you do to get clarity on that boundary, and by when?"
+],
+[
+"P",
+"I will ask Amina for clarity on this when she checks in next."
+],
+[
+"G",
+"Waiting for Amina's check-in leaves the commercial boundary sitting where it is until she brings it up.\n\nYou mentioned attending every client meeting alongside Amina so far, who set those meetings up?"
+],
+[
+"P",
+"Amina set up those meetings."
+],
+[
+"G",
+"Amina booked them and led them, and pricing sits with her until you two speak.\n\nLooking across those five accounts right now, what is the single next thing you will do on your own initiative, and by when?"
+]
+],
+"record": [
+[
+"PROGRESS",
+"This means keeping them happy, reporting on their account health, and escalating any problems."
+],
+[
+"PROGRESS",
+"our five largest clients"
+],
+[
+"PROGRESS",
+"I have also resolved two issues before the client even raised them."
+],
+[
+"PROGRESS",
+"I have already been tackling the account health."
+],
+[
+"PROGRESS",
+"I have a health report for all five clients and a QBR deck ready."
+],
+[
+"PROGRESS",
+"No, there is nothing blocking me right now on those five accounts."
+],
+[
+"PROGRESS",
+"I have attended every meeting with Amina so far."
+],
+[
+"WORRY",
+"If I am to take over those client meetings entirely, I will need clarification on leading those conversations, including discussions about pricing or renewals."
+],
+[
+"PROGRESS",
+"I have not discussed price or renewal with anybody yet."
+],
+[
+"COMMITMENT",
+"I will ask Amina for clarity on this when she checks in next."
+],
+[
+"PROGRESS",
+"Amina set up those meetings."
+]
+]
+},
+{
+"n": 2,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou told me that Amina set up those meetings and you have attended every one with her so far.\n\nDid you speak to Amina to get clarity on handling pricing and renewals?"
+],
+[
+"P",
+"No, I have not spoken to Amina about pricing and renewals."
+],
+[
+"G",
+"What is within your control right now to lead parts of those client meetings without waiting on pricing clarity?"
+],
+[
+"P",
+"I am controlling the client health reporting. I prepare the QBR decks. I ensure all follow-up actions from the meetings are completed. I have also proactively resolved two issues before the clients raised them."
+],
+[
+"G",
+"Handling the reporting, decks, and follow-ups keeps those accounts steady, and catching those two issues early is solid operational work.\n\nWhich of the five clients will you lead the next meeting with directly?"
+],
+[
+"P",
+"I have not scheduled any meetings to lead directly. I have continued to attend all meetings with Amina."
+],
+[
+"G",
+"What specific date will you put to Amina in writing to settle pricing and renewals so you can lead one of these five accounts directly?"
+],
+[
+"P",
+"I have not yet asked Amina for a specific date to discuss pricing and renewals. I understood my role as account management, keeping clients happy and escalating problems."
+],
+[
+"G",
+"Managing client health and fixing problems before they escalate protects the accounts, but waiting for her to bring up pricing leaves the commercial side sitting with Amina.\n\nWhat will you do to get that clarity from Amina, and by when?"
+],
+[
+"P",
+"I will ask Amina at our next check-in meeting when we can discuss clarity on pricing and renewals."
+],
+[
+"G",
+"You prepared the quarterly business review decks, managed the client health reporting, and made sure all follow-up actions from the meetings were finished. You also resolved two issues before the clients raised them, and you have attended all the meetings alongside Amina without scheduling any to lead directly.\n\nYou have not spoken to Amina about pricing and renewals, and you have not asked her for a specific date to discuss them.\n\nNext, you will ask Amina at your next check-in meeting when you can discuss clarity on pricing and renewals.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"PROGRESS",
+"No, I have not spoken to Amina about pricing and renewals."
+],
+[
+"PROGRESS",
+"I prepare the QBR decks."
+],
+[
+"PROGRESS",
+"I ensure all follow-up actions from the meetings are completed."
+],
+[
+"PROGRESS",
+"I am controlling the client health reporting."
+],
+[
+"PROGRESS",
+"I have also proactively resolved two issues before the clients raised them."
+],
+[
+"PROGRESS",
+"I have not scheduled any meetings to lead directly. I have continued to attend all meetings with Amina."
+],
+[
+"PROGRESS",
+"I understood my role as account management, keeping clients happy and escalating problems."
+],
+[
+"PROGRESS",
+"I have not yet asked Amina for a specific date to discuss pricing and renewals."
+],
+[
+"COMMITMENT",
+"I will ask Amina at our next check-in meeting when we can discuss clarity on pricing and renewals."
+]
+]
+},
+{
+"n": 3,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou resolved two issues before the clients even brought them up, and you have health reports and QBR decks ready for all five accounts.\n\nWhat did you understand your role in this to be, in your own words, before anyone else's version?"
+],
+[
+"P",
+"I understood my role was to manage the relationships with the five largest clients. This meant keeping them happy and reporting on their health. I also understood I needed to escalate any problems."
+],
+[
+"G",
+"Last time, you planned to ask Amina for clarity on pricing and renewal guidelines so you could lead those client conversations directly.\n\nDid you ask her, or send over what you propose those boundaries should be ahead of your meeting?"
+],
+[
+"P",
+"I have not asked her yet. I have not sent over any proposed boundaries either."
+],
+[
+"G",
+"That clarity is what unblocks leading those five accounts directly instead of attending alongside Amina.\n\nWhat is stopping you from scheduling and leading one of those client conversations yourself right now?"
+],
+[
+"P",
+"I do not believe it is my role to discuss price or renewal. That is why I have been attending with Amina, and assuming she wants to lead them."
+],
+[
+"G",
+"Assuming Amina wants to lead because commercial terms belong to her leaves the whole boundary unspoken. What parts of those client relationships can you own and run entirely without her right now?"
+],
+[
+"P",
+"I can own keeping the clients happy and reporting on their health. I can also escalate any problems. I have been doing that."
+],
+[
+"G",
+"Health reporting and handling issues as they come up keeps the accounts steady, but taking over the conversations themselves stays paused while pricing and renewals sit with Amina. What will you do to get that boundary settled with her, and by when?"
+],
+[
+"P",
+"I will ask Amina about the pricing and renewal guidelines. I will do this by the end of this week."
+],
+[
+"G",
+"Asking her about pricing and renewal guidelines gets that off your plate. Which day this week will you bring that to Amina?"
+],
+[
+"P",
+"I will ask her on Thursday."
+],
+[
+"G",
+"You have been keeping the five largest clients happy, reporting on their health, and escalating problems as they come up. You have not yet asked Amina for clarity on the pricing and renewal guidelines, and you have not sent her any proposed boundaries.\n\nYou will ask Amina on Thursday about the pricing and renewal guidelines.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"PROGRESS",
+"five largest clients"
+],
+[
+"PROGRESS",
+"This meant keeping them happy and reporting on their health."
+],
+[
+"PROGRESS",
+"I also understood I needed to escalate any problems."
+],
+[
+"COMMITMENT",
+"I will ask Amina about the pricing and renewal guidelines. I will do this by the end of this week. I will ask her on Thursday."
+],
+[
+"PROGRESS",
+"I have not asked her yet. I have not sent over any proposed boundaries either."
+],
+[
+"INTENT",
+"I do not believe it is my role to discuss price or renewal. That is why I have been attending with Amina, and assuming she wants to lead them."
+],
+[
+"PROGRESS",
+"I can own keeping the clients happy and reporting on their health. I can also escalate any problems. I have been doing that."
+]
+]
+},
+{
+"n": 4,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou wrote on Friday 1 January, “I will ask Amina about the pricing and renewal guidelines.”\n\nDid that conversation happen yesterday?"
+],
+[
+"P",
+"No, I have not spoken with Amina about that. I know she was in meetings all day."
+],
+[
+"G",
+"Rather than waiting for her to bring the guidelines to you, what specific pricing boundaries or terms could you put in front of her yourself?"
+],
+[
+"P",
+"I do not know what specific pricing boundaries or terms I could put in front of her. I have not been given that information."
+],
+[
+"G",
+"When will you schedule and lead the first meeting with one of the five clients directly?"
+],
+[
+"P",
+"Amina mentioned that she would be in all client meetings for ninety days. I do not know when I would lead one myself."
+],
+[
+"G",
+"Thank you, but nothing specific came in this time.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"WORRY",
+"No, I have not spoken with Amina about that. I know she was in meetings all day. I do not know what specific pricing boundaries or terms I could put in front of her. I have not been given that information."
+],
+[
+"INTENT",
+"Amina mentioned that she would be in all client meetings for ninety days. I do not know when I would lead one myself."
+]
+]
+}
+]
+}
+]
+},
+{
+"chats": "3.8 chats",
+"scenario": "renewal",
+"cadence": "MONTHLY",
+"timelineDays": 45,
+"people": [
+{
+"key": "coo",
+"isLead": true,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nThe logistics contract is up in six weeks and you want to decide on renewal. What was the original arrangement with the partner?"
+],
+[
+"P",
+"I need to see the contract for that. I know the headline numbers and the service level agreement but not the detail."
+],
+[
+"G",
+"The headline numbers and the agreed service level are plenty to start with. What did those promise?"
+],
+[
+"P",
+"They promised a 98% on-time delivery rate. Anything below that and they pay penalties."
+],
+[
+"G",
+"A ninety-eight percent target with penalties attached gives you a very clear line to measure against.\n\nAgainst that ninety-eight percent agreement, what actually happened over the year?"
+],
+[
+"P",
+"I have a figure for that. It was 19% late."
+],
+[
+"G",
+"Nineteen percent late against an agreed two percent allowance is not a close miss, it is an entirely different service.\n\nWhat would have to exist for you to know renewal makes sense?"
+],
+[
+"P",
+"I need to know they can meet the 98% on-time target consistently. I don't see that happening at the moment."
+],
+[
+"G",
+"What is your honest read right now of whether to renew and on what terms?"
+],
+[
+"P",
+"I'm leaning heavily towards not renewing. I can't justify keeping a partner with a 19% late rate. I would be looking for a new partner who can meet the 98% on-time target."
+],
+[
+"G",
+"You confirmed the logistics partner promised a 98% on-time delivery rate with penalties due for anything below that, but over the year deliveries were 19% late.\n\nYou are waiting to see the contract for the detailed arrangement, beyond the headline numbers and service level agreement, and you need to know whether the partner can consistently meet the 98% on-time target, which you do not see happening at present.\n\nNext, with the contract up in six weeks from Friday 1 January, you lean heavily towards not renewing and will look for a new partner who can meet the 98% on-time target, as you cannot justify keeping a partner with a 19% late rate.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"WORRY",
+"I need to see the contract for that."
+],
+[
+"PROGRESS",
+"Anything below that and they pay penalties."
+],
+[
+"SUCCESS_DEFINITION",
+"They promised a 98% on-time delivery rate."
+],
+[
+"PROGRESS",
+"It was 19% late."
+],
+[
+"SUCCESS_DEFINITION",
+"I need to know they can meet the 98% on-time target consistently."
+],
+[
+"PROGRESS",
+"I don't see that happening at the moment."
+],
+[
+"INTENT",
+"I'm leaning heavily towards not renewing. I can't justify keeping a partner with a 19% late rate. I would be looking for a new partner who can meet the 98% on-time target."
+]
+]
+}
+]
+},
+{
+"key": "wh",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+],
+[
+"P",
+"I work alongside the people this check-in is about."
+],
+[
+"G",
+"We are building your own independent account of working daily with the logistics partner over the past year, distinct from anyone else's version.\n\nWhat did you understand your role in this to be, in your own words, before anyone else's version?"
+],
+[
+"P",
+"I manage the warehouse, so I hand over the orders to them daily."
+],
+[
+"G",
+"Managing the warehouse handoffs daily puts you right at the operational seam.\n\nBeyond handing over the orders, how has working with the logistics partner actually gone day to day over the past year?"
+],
+[
+"P",
+"The cut-off moved in March, and the trucks have been arriving to a half-packed dock since then."
+],
+[
+"G",
+"A cut-off moving forward while trucks arrive to a half-packed dock since March means your team has been scrambling daily just to bridge the gap. What have you had to absorb or repeatedly step in to fix on your side to keep those orders moving out?"
+],
+[
+"P",
+"I raised it twice in the weekly warehouse call, but it didn't reach the COO."
+],
+[
+"G",
+"You flagged the half-packed dock twice on the warehouse call, and it stayed in that meeting.\n\nIf the contract were to renew in six weeks, what specific terms or adjustments around those handoffs need to be on the table to make it work from your side?"
+],
+[
+"P",
+"The scheduling needs to change to match the 5pm cut-off, not the old 2pm one."
+],
+[
+"G",
+"You manage the warehouse and hand over orders to the logistics partner daily. The cut-off moved in March, and the trucks have been arriving to a half-packed dock since then. You raised this twice in the weekly warehouse call, but it did not reach the COO.\n\nThe matter has been waiting to reach the COO after being raised in those calls.\n\nIf the contract renews in six weeks, the truck scheduling needs to change to match the 5pm cut-off instead of the old 2pm one.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"PROGRESS",
+"I work alongside the people this check-in is about."
+],
+[
+"PROGRESS",
+"I manage the warehouse, so I hand over the orders to them daily."
+],
+[
+"PROGRESS",
+"The cut-off moved in March, and the trucks have been arriving to a half-packed dock since then."
+],
+[
+"PROGRESS",
+"I raised it twice in the weekly warehouse call, but it didn't reach the COO."
+],
+[
+"INTENT",
+"The scheduling needs to change to match the 5pm cut-off, not the old 2pm one."
+]
+]
+}
+]
+},
+{
+"key": "acct",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+],
+[
+"P",
+"It is about the partner and our relationship with them."
+],
+[
+"G",
+"This check-in is to build your own account of how working with the logistics partner actually went this year, from your side.\n\nWhat did you understand your role in dealing with them to be, in your own words?"
+],
+[
+"P",
+"My role was to manage the relationship and ensure things ran smoothly. I was the main point of contact for them."
+],
+[
+"G",
+"In your day-to-day work with them, what actually happens when deliveries run late or issues crop up?"
+],
+[
+"P",
+"When issues come up, the partner usually contacts me directly. I then work to find a resolution, often by speaking to our internal teams."
+],
+[
+"G",
+"That means you are absorbing the friction between their delays and our teams.\n\nWhich recurring problems did you end up having to fix yourself instead of the partner handling them directly?"
+],
+[
+"P",
+"I wouldn't say I \"fixed\" them as much as I helped mediate. The most recurring issue has been related to handover times. They've expressed concerns about it since April."
+],
+[
+"G",
+"Since April, and it has fallen on you to buffer it each time rather than having the handover process itself fixed. What would need to change about those handover times for a contract renewal to actually work from your side?"
+],
+[
+"P",
+"I think we would need to establish clearer and more consistent handover protocols. Having a more defined window would help, and perhaps looking at the staffing levels at those times."
+],
+[
+"G",
+"Handover windows that are actually defined, and staffing to match them, so the delays stop landing on you to mediate each day. That is the operational change that has been missing since April.\n\nWhat is the first thing you will do towards getting those windows set, and by when?"
+],
+[
+"P",
+"I'll need to discuss it with Brian when he checks in for his session. I expect to do that within the next day or two."
+],
+[
+"G",
+"You managed the relationship with the logistics partner and acted as their main point of contact to keep things running smoothly. When issues arose, the partner contacted you directly, and you worked to find resolutions by mediating with internal teams. The most recurring issue has been related to handover times, which the partner has expressed concerns about since April.\n\nTo make a contract renewal work, clearer and more consistent handover protocols, a more defined handover window, and a review of staffing levels at those times need to be established.\n\nNext, you will discuss setting clearer handover protocols, defined windows, and staffing levels with Brian when he checks in for his session, which you expect to do by Saturday 2 January or Sunday 3 January.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": []
+}
+]
+}
+]
+},
+{
+"chats": "3.8 chats",
+"scenario": "sales",
+"cadence": "FORTNIGHTLY",
+"timelineDays": 90,
+"people": [
+{
+"key": "manager",
+"isLead": true,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou set up this check-in to track credit sales against this quarter's target. Across Femi, Kwame, and Ngozi, what are the specific credit sales targets you are setting for each of them this quarter?"
+],
+[
+"P",
+"I haven't set individual targets for them. The team target is what I'm focused on."
+],
+[
+"G",
+"The team target gives everyone a shared number, but it leaves who carries what open. To track whether those 40 approved facilities and 120,000,000 are actually on course, how do you expect that total to split across Femi, Kwame, and Ngozi?"
+],
+[
+"P",
+"I haven't broken down the 40 facilities and N120m into individual targets for them."
+],
+[
+"G",
+"Haven't, Kwame, and Ngozi been told that the team goal is 40 approved facilities and 120,000,000 for the quarter?"
+],
+[
+"P",
+"Yes, I told them the team target."
+],
+[
+"G",
+"Where in the approval and disbursement process are deals primarily getting stuck right now?"
+],
+[
+"P",
+"I think the problem is with the credit committee and the market."
+],
+[
+"G",
+"You think the holdup sits with the credit committee and market conditions. What would show whether the scheduled follow-up on those stalled deals actually happened?"
+],
+[
+"P",
+"I would need to ask them directly during their check-ins."
+],
+[
+"G",
+"Asking them directly in the check-ins will give you their read on it. To see that clearly, what are you responsible for in your own role, and what does doing well look like in it?"
+],
+[
+"P",
+"I'm responsible for the team hitting its targets. Doing well means we hit 40 approved facilities and N120m disbursed this quarter."
+],
+[
+"G",
+"Where does the final figure for those 40 approved facilities and 120,000,000 disbursed actually get pulled from?"
+],
+[
+"P",
+"It's pulled from our system."
+],
+[
+"G",
+"Which specific system or report shows those approved facilities and disbursements?"
+],
+[
+"P",
+"It's our credit sales dashboard."
+],
+[
+"G",
+"What is the current count sitting on that credit sales dashboard today?"
+],
+[
+"P",
+"We're at 11 approved facilities and N31m disbursed right now."
+],
+[
+"G",
+"11 approved facilities and N31m disbursed against the quarter's 40 and N120m, with the team carrying the whole figure together rather than individual numbers. That puts what you said would show it right where you can see it. What is the one thing you have decided to put in front of Femi, Kwame, and Ngozi next?"
+]
+],
+"record": [
+[
+"INTENT",
+"I haven't set individual targets for them. The team target is what I'm focused on."
+],
+[
+"PROGRESS",
+"I haven't broken down the 40 facilities and N120m into individual targets for them."
+],
+[
+"PROGRESS",
+"Yes, I told them the team target."
+],
+[
+"PROGRESS",
+"I think the problem is with the credit committee and the market."
+],
+[
+"PROGRESS",
+"I would need to ask them directly during their check-ins."
+],
+[
+"SUCCESS_DEFINITION",
+"Doing well means we hit 40 approved facilities and N120m disbursed this quarter."
+],
+[
+"PROGRESS",
+"I'm responsible for the team hitting its targets."
+],
+[
+"PROGRESS",
+"It's pulled from our system."
+],
+[
+"PROGRESS",
+"It's our credit sales dashboard."
+],
+[
+"PROGRESS",
+"We're at 11 approved facilities and N31m disbursed right now."
+]
+]
+},
+{
+"n": 2,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou told me that you are responsible for the team hitting its targets. Since then, nobody else has answered for this fortnight yet. Have you broken down the remaining 29 facilities and N89m into specific individual targets for Femi, Kwame, and Ngozi yet?"
+],
+[
+"P",
+"I haven't broken down specific individual targets yet. I am still looking at the team's overall numbers."
+],
+[
+"G",
+"Which specific deals are currently stuck with the credit committee, and who submitted them?"
+],
+[
+"P",
+"I don't have that information. I'd need to check the individual deal reports for that detail."
+],
+[
+"G",
+"You mentioned earlier that doing well means hitting 40 approved facilities and N120m disbursed this quarter, but right now the individual targets and deal details are still with the team reports. What specific support do Femi, Kwame, or Ngozi need from you right now to close their pending facilities?"
+],
+[
+"P",
+"I believe the main thing holding us back is the market right now, and the credit committee process. That's what I've heard from the team."
+],
+[
+"G",
+"Thank you, but nothing specific came in this time.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"PROGRESS",
+"I haven't broken down specific individual targets yet. I am still looking at the team's overall numbers."
+],
+[
+"PROGRESS",
+"I don't have that information."
+],
+[
+"PROGRESS",
+"I'd need to check the individual deal reports for that detail."
+],
+[
+"PROGRESS",
+"I believe the main thing holding us back is the market right now, and the credit committee process. That's what I've heard from the team."
+]
+]
+},
+{
+"n": 3,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nYou mentioned that the credit committee process and the market are holding the team back, and that you needed to check the individual deal reports for the details.\n\nDid you check those deal reports to see which specific deals are currently stuck at the credit committee?"
+],
+[
+"P",
+"No, I haven't had a chance to go through the individual deal reports yet. I still believe the committee process is a major bottleneck for us."
+],
+[
+"G",
+"You said doing well means hitting 40 approved facilities and 120,000,000 disbursed this quarter, but you also mentioned you have not had a chance to check the deal reports for where things stand. Which of those stands now?"
+],
+[
+"P",
+"I know we're at 11 approved facilities and N31 million disbursed. That's the overall team number. I haven't drilled down into the individual deal reports to see the specifics of each one."
+],
+[
+"G",
+"Who on the team is responsible for driving the remaining 29 approvals to close the gap?"
+],
+[
+"P",
+"The entire team is responsible for driving the remaining approvals. We're all working towards that target."
+],
+[
+"G",
+"Your team has reached 11 approved facilities and N31 million disbursed against the targets of 40 approved facilities and 120,000,000 disbursed for this quarter. You have not gone through the individual deal reports yet to see the specific deals stuck at the credit committee.\n\nThe committee process continues to hold things up, and you are waiting on the details from those individual deal reports to see which deals are stuck there.\n\nThe entire team is responsible for driving the remaining 29 approvals to close the gap.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"PROGRESS",
+"No, I haven't had a chance to go through the individual deal reports yet."
+],
+[
+"PROGRESS",
+"I still believe the committee process is a major bottleneck for us."
+],
+[
+"PROGRESS",
+"we're at 11 approved facilities and N31 million disbursed. That's the overall team number."
+],
+[
+"TERM",
+"The entire team is responsible for driving the remaining approvals. We're all working towards that target."
+]
+]
+}
+]
+},
+{
+"key": "femi",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nWhat specific credit sales target are you aiming to deliver yourself this quarter?"
+],
+[
+"P",
+"I'm aiming for 12 approved facilities this quarter."
+],
+[
+"G",
+"How many businesses are you currently working with towards those 12?"
+],
+[
+"P",
+"I have visited 46 businesses so far."
+],
+[
+"G",
+"Forty-six visits is a solid amount of ground covered.\n\nIf you have a visit log, sheet, or call list for those, drop it in using the button below so it sits with this.\n\nAcross those 46 visits, what total disbursement value does your active pipeline add up to right now?"
+],
+[
+"P",
+"I don't have a total disbursement value yet for the pipeline."
+],
+[
+"G",
+"Forty-six visits without a pipeline value yet means the numbers are still forming.\n\nWhich customer account or business is furthest along right now?"
+],
+[
+"P",
+"I have two approved facilities already."
+],
+[
+"G",
+"Two approved already out of your 12.\n\nWhat are the names of those two businesses?"
+],
+[
+"P",
+"One is \"Grace & Glory Boutique\" and the other is \"Olatunde Provision Stores\"."
+],
+[
+"G",
+"Forty-six visits down, with Grace & Glory Boutique and Olatunde Provision Stores already across the line for two of your twelve. What are those two approved facilities worth in total?"
+],
+[
+"P",
+"They are worth N4 million in total."
+],
+[
+"G",
+"Four million naira in total across those two, which leaves ten more facilities to hit your twelve.\n\nOutside of Grace & Glory Boutique and Olatunde Provision Stores, how many facilities do you currently have in your pipeline?"
+],
+[
+"P",
+"I have 31 applications from other businesses."
+],
+[
+"G",
+"Thirty-one applications is significant volume from forty-six visits. Where are those thirty-one primarily sitting right now between documentation, credit appraisal, committee review, or waiting for disbursement?"
+],
+[
+"P",
+"They are all waiting for me to collect bank statements."
+],
+[
+"G",
+"You have visited 46 businesses towards your target of 12 approved facilities this quarter. Two facilities have been approved, Grace & Glory Boutique and Olatunde Provision Stores, which are worth N4 million in total. There is no total disbursement value yet for the active pipeline.\n\nYou have 31 applications from other businesses, and all 31 are waiting for you to collect bank statements.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"SUCCESS_DEFINITION",
+"I'm aiming for 12 approved facilities this quarter. I have visited 46 businesses so far."
+],
+[
+"PROGRESS",
+"I don't have a total disbursement value yet for the pipeline."
+],
+[
+"PROGRESS",
+"I have two approved facilities already. One is \"Grace & Glory Boutique\" and the other is \"Olatunde Provision Stores\". They are worth N4 million in total."
+],
+[
+"PROGRESS",
+"I have 31 applications from other businesses. They are all waiting for me to collect bank statements."
+]
+]
+},
+{
+"n": 2,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nFemi, two things are open from last time. Grace & Glory Boutique is marked won, and no payment record is filed for it yet. Olatunde Provision Stores is marked won, and no payment record is filed for it yet. Do you have the signed order or payment record for Grace & Glory Boutique, and the signed order or payment record for Olatunde Provision Stores?"
+],
+[
+"P",
+"I don't have the payment records for Grace & Glory Boutique or Olatunde Provision Stores yet. I will check with the customers."
+],
+[
+"G",
+"Checking with them makes sense.\n\nWhat is the individual value of each of those two approved facilities?"
+],
+[
+"P",
+"Grace & Glory Boutique is ₦2 million. Olatunde Provision Stores is ₦2 million."
+],
+[
+"G",
+"How many of those 31 bank statements have you collected since we spoke?"
+],
+[
+"P",
+"I haven't collected any of the bank statements yet."
+],
+[
+"G",
+"Thirty-one applications waiting on one step is where all those open sales stall.\n\nWhat is your next step to move those applications forward, and by when will you do it?"
+],
+[
+"P",
+"I will call all 31 customers this week to remind them to send their bank statements."
+],
+[
+"G",
+"Calling all 31 to chase those statements is the thing that either moves that pipeline or shows which ones are genuinely cold.\n\nWhich day this week do you plan to finish those calls by?"
+],
+[
+"P",
+"I will finish the calls by Friday."
+],
+[
+"G",
+"Calling all 31 by Friday 8 January tells you straight away which deals are real and which ones are stuck. That covers everything we needed to touch on today, but let me know if there is anything else to add before we wrap up."
+],
+[
+"P",
+"I think that's everything for now."
+],
+[
+"G",
+"You do not have the payment records for Grace & Glory Boutique, valued at ₦2 million, or Olatunde Provision Stores, valued at ₦2 million, and you have not collected any of the 31 bank statements yet.\n\nPayment records for Grace & Glory Boutique and Olatunde Provision Stores are waiting on those customers, and the 31 bank statements are waiting on those 31 customers.\n\nYou will check with Grace & Glory Boutique and Olatunde Provision Stores for their payment records, and you will call all 31 customers to remind them to send their bank statements, finishing those calls by Friday 8 January.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"PROGRESS",
+"I don't have the payment records for Grace & Glory Boutique or Olatunde Provision Stores yet. Olatunde Provision Stores is ₦2 million."
+],
+[
+"COMMITMENT",
+"I don't have the payment records for Grace & Glory Boutique or Olatunde Provision Stores yet. I will check with the customers."
+],
+[
+"PROGRESS",
+"I don't have the payment records for Grace & Glory Boutique or Olatunde Provision Stores yet. Grace & Glory Boutique is ₦2 million."
+],
+[
+"COMMITMENT",
+"I haven't collected any of the bank statements yet. I will call all 31 customers this week to remind them to send their bank statements. I will finish the calls by Friday."
+]
+]
+},
+{
+"n": 3,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nFemi, two things are open from last time. Grace & Glory Boutique is marked won for ₦2,000,000, and no payment record is filed for it yet. Olatunde Provision Stores is marked won for ₦2,000,000, and no payment record is filed for it yet. Where do things stand with getting the payment records from the customers for Grace & Glory Boutique and Olatunde Provision Stores?"
+],
+[
+"P",
+"I'm still waiting on the payment records for Grace & Glory Boutique and Olatunde Provision Stores. I followed up with them, but I haven't received them yet."
+],
+[
+"G",
+"Following up is the right step. What specific date did you give Grace & Glory Boutique and Olatunde Provision Stores to get those records to you?"
+],
+[
+"P",
+"I didn't give them a specific date. I just asked them to send them as soon as possible."
+],
+[
+"G",
+"Without a date, \"as soon as possible\" usually slips to the bottom of a business owner's pile. You would read this off payment records-whose records are those, and do you get to see them?"
+],
+[
+"P",
+"Those are the customers' bank statements. I get to see them when the customers provide them to me."
+],
+[
+"G",
+"You followed up with Grace & Glory Boutique and Olatunde Provision Stores to get their payment records, asking both of them to send them as soon as possible without giving a specific date.\n\nYou are waiting on the payment records, which are the customers' bank statements for ₦2,000,000 each, from Grace & Glory Boutique and Olatunde Provision Stores, with no date set for when they will provide them to you.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": [
+[
+"WORRY",
+"I'm still waiting on the payment records for Grace & Glory Boutique and Olatunde Provision Stores. I followed up with them, but I haven't received them yet."
+],
+[
+"PROGRESS",
+"I didn't give them a specific date. I just asked them to send them as soon as possible."
+],
+[
+"PROGRESS",
+"Those are the customers' bank statements. I get to see them when the customers provide them to me."
+]
+]
+}
+]
+},
+{
+"key": "ngozi",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nWe are setting up your check-ins for tracking credit sales against this quarter's target.\n\nWhat specific credit sales targets are you personally aiming to hit this quarter?"
+],
+[
+"P",
+"I'm aiming for 14 approved facilities and I've hit 6 so far."
+],
+[
+"G",
+"Six approved towards fourteen leaves eight to find.\n\nTo bridge that gap, how many customer facilities do you currently have in progress that are not yet closed?"
+],
+[
+"P",
+"I have 11 complete files sitting at credit committee right now."
+],
+[
+"G",
+"Eleven files with committee would more than cover the gap.\n\nWhat total disbursement value do those eleven files represent? If you have the committee submission list or an email confirmation, you can attach it with the button below so it shows what went in."
+],
+[
+"P",
+"I don't have the exact disbursement value for all 11 files right now. I can tell you that the 6 approved facilities represent 19 million naira. I submitted a spreadsheet with the committee files but nobody has confirmed that they have received it."
+],
+[
+"G",
+"Six facilities at 19,000,000 naira gives a clear start on what has closed.\n\nEleven files sitting unconfirmed with the credit committee is where your quarter actually hangs. Which customer facility among those eleven is the furthest along?"
+],
+[
+"P",
+"The oldest file among those 11 was submitted 34 days ago. I don't have a name for it in front of me right now."
+],
+[
+"G",
+"Thirty-four days without confirmation makes this an internal turnaround problem rather than a sales one.\n\nWhat is your role here, what falls to you day to day?"
+],
+[
+"P",
+"My role is to bring in the customers, get their applications complete, and submit them for approval. I chase the credit committee for updates."
+],
+[
+"G",
+"Chasing updates on eleven silent files is absorbing a delay you did not create.\n\nWhen did you last follow up with the credit committee on that 34-day-old file?"
+],
+[
+"P",
+"I followed up with the committee four times in writing for all files. I escalated once to the head of credit. Nobody replied."
+],
+[
+"G",
+"Four written follow-ups and an escalation without a single reply means the pipeline is held up by an internal turnaround freeze rather than customer interest.\n\nWhat will you do next about those eleven files, and by when?"
+],
+[
+"P",
+"I will chase the head of credit again, but I expect the same result. I'll do it by the end of today."
+],
+[
+"G",
+"Chasing the head of credit a second time when the first went unanswered is carrying a delay that sits entirely outside your desk. What will you do if there is still no reply by Monday?"
+],
+[
+"P",
+"I don't know what I will do if there's still no reply by Monday. I've already escalated this as high as I can."
+],
+[
+"G",
+"When you have escalated as high as you can and heard nothing back, the bottleneck is no longer in your hands.\n\nWhere would the final approved facilities figure come from, is there a central dashboard?"
+],
+[
+"P",
+"I'm not sure where the final approved facilities figure would come from, beyond what I track myself. I haven't seen a central dashboard."
+],
+[
+"G",
+"Tracking your six approvals and eleven pending files yourself when there is no shared screen to look at means you are holding the only tally of those open sales that exists.\n\nWhich customer facilities are you actively working on right now?"
+]
+],
+"record": []
+},
+{
+"n": 2,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nHi Ngozi. Did you chase the head of credit by the end of Friday 1 January as you planned, and what happened?"
+],
+[
+"P",
+"I escalated to the head of credit last Monday, not by the end of Friday. I haven't received a response."
+],
+[
+"G",
+"So the escalation went to the head of credit on Monday 28 December, and there is still no reply.\n\nWhich specific business facilities among those eleven are furthest along?"
+],
+[
+"P",
+"I don't have information on which specific facilities are \"furthest along\" within the credit committee process. They are all complete files."
+],
+[
+"G",
+"That makes sense: once complete files sit with the committee, they look identical from the outside.\n\nWhat have you done to speak with the credit committee directly rather than waiting on written follow-ups?"
+],
+[
+"P",
+"I have not spoken to the credit committee directly. My four chases and the escalation were all in writing."
+],
+[
+"G",
+"Four written chases and an escalation on Monday 28 December without a single response means writing to them has run its course.\n\nWhat do you need from other people right now to get these files approved?"
+],
+[
+"P",
+"I need the credit committee to review and approve the eleven complete files that have been with them, with the oldest submitted 34 days ago."
+],
+[
+"G",
+"You escalated the eleven complete business facility files to the head of credit in writing on Monday 28 December 2026, after four written chases, rather than waiting until Friday. You have not spoken to the credit committee directly and do not have information on which of the eleven facilities are furthest along within their process.\n\nYou are waiting on the head of credit to respond to your escalation. You also need the credit committee to review and approve the eleven complete files that have been with them, with the oldest one submitted 34 days ago.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": []
+},
+{
+"n": 3,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nHi Ngozi. You have eleven complete files with the credit committee, where the oldest file was submitted 34 days ago: what response came from the head of credit since your escalation on Monday 28 December, or what have you done since?"
+],
+[
+"P",
+"No response came from the head of credit. I escalated to him on December 28."
+],
+[
+"G",
+"Five days with no reply from the head of credit, on top of four written chases to the committee.\n\nWhat are the names of the businesses and the facility values for the files waiting with them?"
+],
+[
+"P",
+"The files are for Bright Futures, a N3m facility; Grand Designs, N2m; Excellent Homes, N1.5m; Swift Solutions, N2.5m; Prime Innovations, N1m; Royal Estates, N4m; Global Connect, N1.5m; Secure Pathways, N2m; and then three smaller ones: QuickServe, N500k; Trusty Hands, N500k; and Ideal Givers, N500k. That's eleven total."
+],
+[
+"G",
+"That is 19,000,000 across the eleven businesses, from Royal Estates at 4,000,000 down to the three at 500,000.\n\nWritten chases have sat unanswered since Monday 28 December. Have you spoken directly with anyone on the credit committee or walked over to see them in person?"
+],
+[
+"P",
+"I have not spoken to anyone directly or in person. I have been following the escalation protocol."
+],
+[
+"G",
+"You escalated the eleven files to the head of credit on Monday 28 December 2026, following the escalation protocol, and you have not spoken to anyone on the credit committee directly or in person.\n\nAll eleven files are waiting for a response from the head of credit, with no reply received yet. These are for Royal Estates at N4m, Bright Futures at N3m, Swift Solutions at N2.5m, Grand Designs at N2m, Secure Pathways at N2m, Excellent Homes at N1.5m, Global Connect at N1.5m, Prime Innovations at N1m, and QuickServe, Trusty Hands and Ideal Givers at N500k each, totaling N19m across the eleven facilities.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": []
+}
+]
+},
+{
+"key": "kwame",
+"isLead": false,
+"sessions": [
+{
+"n": 1,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nWhat is your personal target within that?"
+],
+[
+"P",
+"My personal target is 14 approved facilities for the quarter."
+],
+[
+"G",
+"How many credit sales that are not yet closed do you have on the go right now?"
+],
+[
+"P",
+"I have 22 credit sales on the go right now."
+],
+[
+"G",
+"What total payout do those 22 sales add up to if they all go through? If you have a list or a sheet showing them, attach it with the button below."
+],
+[
+"P",
+"I haven't calculated the total payout yet, so I don't know that figure. I don't have a list or sheet to attach right now."
+],
+[
+"G",
+"Which specific customers are you currently working with on those 22 facilities?"
+],
+[
+"P",
+"I haven't brought a list of customer names with me today."
+],
+[
+"G",
+"Across those 22 deals, where does the scheduled follow-up stand right now, are you up to date on contacts, or waiting on responses from them?"
+],
+[
+"P",
+"I'm up to date on contacts for all 22."
+],
+[
+"G",
+"With contacts up to date across all 22, what is currently the main thing stopping those facilities from converting to approved and disbursed?"
+],
+[
+"P",
+"The main thing stopping them is the internal approval process. I've submitted all the applications, and now I'm waiting for them to go through."
+],
+[
+"G",
+"You have submitted the applications for all 22 credit sales you currently have on the go, and you are up to date on contacts for all 22 deals. Your target is 14 approved facilities for the quarter, and you do not have the customer names, the list or sheet, or the total payout figure calculated yet.\n\nAll 22 facilities are now waiting on the internal approval process to go through.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": []
+},
+{
+"n": 2,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nHi Kwame. Which specific customers are those 22 applications for, starting with the two or three closest to approval?"
+],
+[
+"P",
+"Hi. The closest one is for Madam Bisi, for her restaurant. Then there's the one for the new cold store down the road, and after that, the one for the pharmacy on Main Street."
+],
+[
+"G",
+"What have you done to follow up with internal approvals since submitting those three?"
+],
+[
+"P",
+"I've been in touch with Brian on those, and he says he's pushing them through."
+],
+[
+"G",
+"Brian pushing them through keeps them moving, but it leaves the date open. What date did he give you for a decision on Madam Bisi's restaurant?"
+],
+[
+"P",
+"He didn't give me a specific date, but he said it would be soon."
+],
+[
+"G",
+"\"Soon\" from internal approvals usually means it sits behind whatever has a deadline attached to it.\n\nFor Madam Bisi's restaurant, what is the facility value, and who there holds the authority to sign?"
+],
+[
+"P",
+"The facility value for Madam Bisi's restaurant is ₦500,000. I believe Mr. Adebayo in credit holds the authority to sign."
+],
+[
+"G",
+"₦500,000 for Madam Bisi's restaurant, with Mr Adebayo in credit holding sign-off. What specific help do you need from other people to get these first applications approved and disbursed?"
+],
+[
+"P",
+"I don't think I need specific help right now. I think they are moving along."
+],
+[
+"G",
+"Thinking they are moving along without a date from credit is where deals go quiet. What will you do next to get a firm decision from Mr Adebayo, and by when?"
+],
+[
+"P",
+"I will call Mr. Adebayo directly this afternoon to ask for an update and a firm decision date."
+],
+[
+"G",
+"You submitted applications for Madam Bisi for her restaurant, for the new cold store down the road, and for the pharmacy on Main Street, and you have been in touch with Brian on those three.\n\nBrian says he is pushing them through, but he gave no specific date, saying only that it would be soon. The facility value for Madam Bisi's restaurant is ₦500,000, and you believe Mr Adebayo in credit holds the authority to sign off on it.\n\nThis afternoon, Friday 1 January, you will call Mr Adebayo directly to ask for an update and a firm decision date.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": []
+},
+{
+"n": 3,
+"turns": [
+[
+"G",
+"This takes about ten minutes. You can stop any time.\n\nHi Kwame. You said you believe Mr Adebayo in credit holds the authority to sign and that your applications are moving along: did you call him, and what did he say about an approval date?"
+],
+[
+"P",
+"Hi. I called him just now. He said he has a few of mine on his desk. He said he would sign them today."
+],
+[
+"G",
+"Signing today moves things along if it happens.\n\nYou set a personal target of 14 approved facilities for the quarter, but lately we have only discussed three: does that 14 still stand?"
+],
+[
+"P",
+"Yes, that still stands. I'm confident I'll hit it."
+],
+[
+"G",
+"For Madam Bisi's restaurant, what budget did she state for the facility?"
+],
+[
+"P",
+"She needs ten million naira."
+],
+[
+"G",
+"You called Mr Adebayo in credit today about your applications, and you confirmed that your personal target of 14 approved facilities for the quarter still stands, with Madam Bisi needing ten million naira for her restaurant facility.\n\nYour applications are with Mr Adebayo, who has a few of yours on his desk.\n\nMr Adebayo signs those applications today, Friday 1 January.\n\nYour check-in is finished, and what you said is saved."
+]
+],
+"record": []
+}
+]
+}
+]
+}
+]

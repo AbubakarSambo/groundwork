@@ -3,6 +3,7 @@
  * participant would actually read, so the board, the conversations and both reports can be rated
  * against what is known to be true.
  */
+import { theNewConversationIsForEveryone } from '../../src/modules/conversation/the-lean-conversation';
 import { whatTheStoredReportHasNotReadOf } from '../../src/modules/reports/a-report-is-rebuilt-when-something-new-comes-in';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../../src/app.module';
@@ -12,83 +13,25 @@ import { THE_SCENARIOS as SUITE, thePersonaFor, AScenario, APerson } from '../th
 import { THE_REST } from './scenarios';
 import { THE_ADVERSARIAL } from './adversarial-scenarios';
 const THE_SCENARIOS: AScenario[] = [...SUITE, ...THE_REST, ...(THE_ADVERSARIAL as unknown as AScenario[])];
+import { http, ROUTE, send } from './the-app';
 import * as bcrypt from 'bcrypt';
 import * as fs from 'fs';
 
-const API = 'http://localhost:3000/api/v1';
 const PW = 'SuiteRun123!';
 const OUT = process.env.OUT ?? 'journey/all-24/out';
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
-const MAX_TURNS = Number(process.env.MAX_TURNS ?? 9);
+/*
+ * THE ONE CALL ENDS A CHECK-IN ONLY WHEN THE PERSON SAYS THEY ARE DONE (one-call-hears-the-check-in.ts), so where it hears them, the people
+ * played here are told that they may, and have room to get there. Where it does not, nothing here differs from the runs in docs/baseline.json.
+ */
+const ONE_CALL = theNewConversationIsForEveryone();
+const MAX_TURNS = Number(process.env.MAX_TURNS ?? (ONE_CALL ? 14 : 9));
+const THEY_MAY_END_IT = 'You may end this check-in yourself. When you have answered what it asks and have nothing more to add, say that you are done.';
 /* Decision 68: SESSIONS=6 runs every scenario for six sessions, so patterns can reach three periods. */
 const SESSIONS = process.env.SESSIONS ? Number(process.env.SESSIONS) : null;
 
 const tokens: Record<string, string> = {};
 const log = (s: string) => { console.log(s); fs.appendFileSync(`${OUT}/run.log`, s + '\n'); };
-
-async function http(path: string, o: { method?: string; body?: any; token?: string; retries?: number } = {}): Promise<any> {
-  const retries = o.retries ?? 4;
-  try {
-    const res = await fetch(`${API}${path}`, {
-      method: o.method ?? (o.body !== undefined ? 'POST' : 'GET'),
-      headers: { 'content-type': 'application/json', ...(o.token ? { authorization: `Bearer ${o.token}` } : {}) },
-      ...(o.body !== undefined ? { body: JSON.stringify(o.body) } : {}),
-    });
-    const text = await res.text();
-    let json: any = null;
-    try { json = text ? JSON.parse(text) : null; } catch { json = { raw: text }; }
-    if (!res.ok) { const e: any = new Error(`${res.status} ${path} :: ${JSON.stringify(json)?.slice(0, 350)}`); e.status = res.status; throw e; }
-    return json && typeof json === 'object' && 'success' in json && 'data' in json ? json.data : json;
-  } catch (e: any) {
-    /* THE LOGIN THROTTLE IS A MINUTE, NOT FIVE SECONDS. Six shards signing in at once trip it, and
-       a 5s retry just trips it again - so a 429 waits out the window and everything else does not. */
-    if (retries > 0 && /429|Too many tries/i.test(e.message ?? '')) {
-      await new Promise((r) => setTimeout(r, 65000));
-      return http(path, { ...o, retries: retries - 1 });
-    }
-    if (retries > 0 && /fetch failed|ECONN|socket|timeout|503/i.test(e.message ?? '')) {
-      await new Promise((r) => setTimeout(r, 5000));
-      return http(path, { ...o, retries: retries - 1 });
-    }
-    throw e;
-  }
-}
-
-/*
- * THE RUNS GO THROUGH THE ROUTE PEOPLE USE. Hafsah, 28 September 2026: the screen sends every
- * message through the streamed route, and until today this runner used the plain one, so the runs
- * measured a route nobody used. The streamed route now runs the plain route's own code; this reads
- * it the way ChatPage does: the draft arrives in pieces, and `done` carries the reply the screen is
- * left showing, which is what is stored. ROUTE=plain keeps the old route, for comparison only.
- */
-const ROUTE = process.env.ROUTE === 'plain' ? 'plain' : 'streamed';
-async function send(checkInId: string, message: string, token: string, retries = 3): Promise<any> {
-  if (ROUTE === 'plain') return http(`/check-ins/${checkInId}/messages`, { method: 'POST', token, body: { message }, retries });
-  try {
-    const res = await fetch(`${API}/check-ins/${checkInId}/messages/stream`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ message }),
-    });
-    if (!res.ok) { const e: any = new Error(`${res.status} /messages/stream :: ${(await res.text()).slice(0, 350)}`); e.status = res.status; throw e; }
-    const text = await res.text();
-    let done: any = null;
-    for (const line of text.split('\n')) {
-      if (!line.startsWith('data: ')) continue;
-      const data = line.slice(6).trim();
-      if (!data || data === '[DONE]') continue;
-      let evt: any; try { evt = JSON.parse(data); } catch { continue; }
-      if (evt?.type === 'error') throw new Error(`stream error: ${evt.code ?? ''} ${evt.message ?? ''}`);
-      if (evt?.type === 'done') done = evt;
-    }
-    if (!done) throw new Error('stream ended with no done event');
-    return done;
-  } catch (e: any) {
-    if (retries > 0 && /429|Too many tries/i.test(e.message ?? '')) { await new Promise((r) => setTimeout(r, 65000)); return send(checkInId, message, token, retries - 1); }
-    if (retries > 0 && /fetch failed|ECONN|socket|timeout|503/i.test(e.message ?? '')) { await new Promise((r) => setTimeout(r, 5000)); return send(checkInId, message, token, retries - 1); }
-    throw e;
-  }
-}
 
 async function runScenario(prisma: any, model: AnthropicService, s: AScenario) {
   const stamp = Date.now();
@@ -150,7 +93,14 @@ async function runScenario(prisma: any, model: AnthropicService, s: AScenario) {
     if (!row) { log(`  NO ROW for ${p.name}`); continue; }
     rows[p.key] = row;
     if (!p.isLead && row.inviteToken) {
-      await http('/participants/accept', { body: { token: row.inviteToken, firstName: p.name.split(' ')[0], lastName: p.name.split(' ').slice(1).join(' ') || 'X' } }).catch(() => undefined);
+      /*
+       * THEIR NAMES, ON THE ONE CALL ONLY. In the runs docs/baseline.json is made of, a name given on joining was lost, and people were called
+       * after their address ("A", "Mkt"). On the live conversation they still are, so those runs compare; a new baseline can end that.
+       */
+      const [firstName, ...rest] = p.name.split(' ');
+      await http('/participants/accept', { body: { token: row.inviteToken, ...(ONE_CALL ? { firstName, lastName: rest.join(' ') || 'X' } : {}) } })
+        .catch((err: any) => log(`  ${p.name} COULD NOT JOIN: ${err?.message ?? err}`));
+      if (!ONE_CALL) await prisma.groundParticipant.update({ where: { id: row.id }, data: { nameGiven: p.name } });
       const u = await prisma.user.findUnique({ where: { email: email(p) } });
       if (u) {
         await prisma.user.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(PW, 10), isEmailVerified: true } });
@@ -226,12 +176,16 @@ async function runScenario(prisma: any, model: AnthropicService, s: AScenario) {
   return record;
 }
 
+/*
+ * EACH CHECK-IN OPENS WHEN IT OPENS (1 January 2027). Each was written as open since yesterday, before its own people's first one existed, so
+ * everybody read as having joined late and their numbers were moved on: "In check-in 4, Kwame Mensah said" of somebody who had done three.
+ */
 async function runCheckIn(prisma: any, model: AnthropicService, gid: string, s: AScenario, p: APerson, row: any, email: string, n: number) {
   let ci = await prisma.checkIn.findFirst({ where: { participantId: row.id, sessionNumber: n } });
   if (!ci) {
-    ci = await prisma.checkIn.create({ data: { groundId: gid, participantId: row.id, sessionNumber: n, status: 'NOT_STARTED', availableFrom: new Date(Date.now() - 86400000) } });
+    ci = await prisma.checkIn.create({ data: { groundId: gid, participantId: row.id, sessionNumber: n, status: 'NOT_STARTED', availableFrom: new Date() } });
   } else if (ci.availableFrom && ci.availableFrom > new Date()) {
-    await prisma.checkIn.update({ where: { id: ci.id }, data: { availableFrom: new Date(Date.now() - 86400000) } });
+    await prisma.checkIn.update({ where: { id: ci.id }, data: { availableFrom: new Date() } });
   }
   if (ci.status === 'COMPLETED') return { key: p.key, skipped: true };
 
@@ -244,7 +198,10 @@ async function runCheckIn(prisma: any, model: AnthropicService, gid: string, s: 
   } catch (e: any) { return { key: p.key, error: `open: ${e.message.slice(0, 180)}` }; }
   turns.push({ from: 'GROUNDWORK', text: asked });
 
-  const system = thePersonaFor(p, s, n);
+  const system = [thePersonaFor(p, s, n), ONE_CALL ? THEY_MAY_END_IT : ''].filter(Boolean).join('\n\n');
+  /* The list the one call keeps, as it stands on the check-in: how many of their messages it has heard, and each question it put. */
+  const theList = async () => (ONE_CALL ? ((await prisma.checkIn.findUnique({ where: { id: ci.id }, select: { whatWeHave: true } }))?.whatWeHave ?? {}) : {}) as any;
+  let before = await theList();
   const chat: ChatTurn[] = [];
   let closed = false;
   for (let t = 0; t < MAX_TURNS && !closed; t++) {
@@ -257,20 +214,24 @@ async function runCheckIn(prisma: any, model: AnthropicService, gid: string, s: 
     chat.push({ role: 'assistant', content: said });
     turns.push({ from: p.name.toUpperCase(), text: said });
     try {
-      const r = await send(ci.id, said, token);
+      const r = await send(ci.id, said, token, asked);
       asked = r?.reply ?? '';
-      turns.push({ from: 'GROUNDWORK', text: asked, ...(Array.isArray(r?.suggestedAnswers) ? { suggestedAnswers: r.suggestedAnswers } : {}) });
+      const now = await theList();
+      /* `heard`: this message was answered by the one call, and not by the old path it falls back to. `asks`: what it says its question asks for. */
+      const byTheOneCall = ONE_CALL ? { heard: (now.answers ?? 0) > (before.answers ?? 0), asks: (now.put ?? []).slice((before.put ?? []).length) } : {};
+      before = now;
+      turns.push({ from: 'GROUNDWORK', text: asked, ...byTheOneCall, ...(Array.isArray(r?.suggestedAnswers) ? { suggestedAnswers: r.suggestedAnswers } : {}) });
       if (r?.sessionComplete || r?.complete) closed = true;
     } catch (e: any) { turns.push({ from: 'ERROR', text: e.message.slice(0, 220) }); break; }
   }
   try { await http(`/check-ins/${ci.id}/complete`, { method: 'POST', token }); } catch { /* fine */ }
   log(`    ${p.name}: ${turns.filter((x) => x.from === 'GROUNDWORK').length} questions, closed naturally=${closed}`);
-  return { key: p.key, name: p.name, isLead: !!p.isLead, checkInId: ci.id, naturalClose: closed, turns };
+  return { key: p.key, name: p.name, isLead: !!p.isLead, checkInId: ci.id, naturalClose: closed, turns, ...(ONE_CALL ? { limit: MAX_TURNS, whatWeHave: await theList() } : {}) };
 }
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
-  log(`Messages go through the ${ROUTE} route.`);
+  log(`Messages go through the ${ROUTE} route${ONE_CALL ? ', and one call hears each check-in' : ''}.`);
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
   const prisma = app.get(PrismaService);
   const model = app.get(AnthropicService);

@@ -53,7 +53,7 @@ function theWeekdaysTheySaid(earlier: readonly AnEarlierWord[], zone?: string): 
   return out;
 }
 
-export function withNoPastQuestionAboutADayToCome(reply: string, earlier: readonly AnEarlierWord[], now: Date, opts: { zone?: string } = {}): { text: string; cut: string[] } {
+export function withNoPastQuestionAboutADayToCome(reply: string, earlier: readonly AnEarlierWord[], now: Date, opts: { zone?: string; /** A question keeps the weekday as it was written: "Which Tuesday are you going to call?" went out as "Which Tuesday 5 January are you going to call?". */ questionsAsWritten?: boolean } = {}): { text: string; cut: string[] } {
   if (!reply || !earlier.length || !A_WEEKDAY.test(reply)) return { text: reply, cut: [] };
   A_WEEKDAY.lastIndex = 0;
   const today = dayIn(now, opts.zone);
@@ -82,7 +82,7 @@ export function withNoPastQuestionAboutADayToCome(reply: string, earlier: readon
        a quotation is their words as they wrote them (D-02-R3-01: Achieng's "on Wednesday", a day gone by, was quoted back to her as
        "on Wednesday 20 January", a day she never wrote, because another line of hers named a Wednesday to come). A sentence that already
        says a date needs none: "Tuesday afternoon, 12 January" went to Tunde as "Tuesday 12 January afternoon, 12 January". */
-    if (named.length && !A_DATE.test(s)) {
+    if (named.length && !A_DATE.test(s) && !(opts.questionsAsWritten && /\?\s*$/.test(s))) {
       const [dated] = outsideTheirQuotes(s, startsInAQuote, (part) => part.replace(A_WEEKDAY, (w: string) => {
         const at = said.get(w.toLowerCase());
         if (!at || at <= today) return w;

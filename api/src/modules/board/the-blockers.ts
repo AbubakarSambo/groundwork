@@ -1,5 +1,5 @@
 import { whoseIsIt } from '../grounds/a-blocker-that-says-her-or-his';
-import { whenAWaitBegan } from '../grounds/when-a-wait-began';
+import { theDayOnItsOwn, whenAWaitBegan } from '../grounds/when-a-wait-began';
 import { theDayZone } from '../../common/the-organisations-own-day';
 import { theWaitSaid } from './a-wait-said-in-full';
 import { inOurVoice } from '../reports/what-the-record-shows-over-time';
@@ -53,6 +53,8 @@ export interface ABlocker {
    */
   raised: {
     firstRaisedAt: string | null;
+    /** Whether somebody said that day, or it is only the day we were told (theDayOfAWait). */
+    theDayWasSaid: boolean;
     says: string;
   } | null;
   /** The time given for it, in a full sentence. */
@@ -206,12 +208,13 @@ export function whatItIsHoldingUp(then: string): string | null {
 }
 
 /**
- * When a wait began, from the one owner, in the organisation's own day: "This wait began on 16 January." (fix plan 17, W2). The card said
+ * When a wait began, from the one owner, in the organisation's own day: "This wait began on 16 January.", or, where nobody gave its first day,
+ * the day it was said: "Femi told us on 10 September." (fix plan 17, W2; 2 January 2027). The card said
  * "This was first raised on 18 January" (the row's own day) under a "since 13 January" read elsewhere, so one wait carried two days.
  */
-export function whenTheWaitBegan(d: Parameters<typeof whenAWaitBegan>[0], now = new Date()): ABlocker['raised'] {
+export function whenTheWaitBegan(d: Parameters<typeof whenAWaitBegan>[0], now: Date, who: string): ABlocker['raised'] {
   const began = whenAWaitBegan(d);
-  return began ? { firstRaisedAt: began.toISOString(), says: `This wait began on ${aDayPeopleRead(began, now)}.` } : null;
+  return began ? { firstRaisedAt: began.toISOString(), theDayWasSaid: !!d?.waitingSince, says: theDayOnItsOwn(d, (x) => aDayPeopleRead(x, now), who)! } : null;
 }
 
 export function theBlockers(
@@ -240,7 +243,7 @@ export function theBlockers(
      * WHEN THE WAIT BEGAN, AND NOTHING ELSE (fix plan 15, U2b; fix plan 17, W2). How often it was raised has no source, so it is not said;
      * the one day said is when the wait began, from the owner every other reader reads.
      */
-    const raised = whenTheWaitBegan(d as any, now);
+    const raised = whenTheWaitBegan(d as any, now, who);
 
     /*
      * A WAIT MAKES NO PROOF CLAIM (fix plan 16, V3: D-12-R16-05; decided for the client). The wait's proof was any proved line whose words
@@ -286,7 +289,7 @@ export function theBlockers(
     /* The holder's own word that they will bring it ("I'll also drop samples off for Mercy on Thursday."), for the kit's card. */
     const theHolderSaidTheyWould = !!kit && !!d.onParticipantId && lines.some((l) => l.participantId === d.onParticipantId && l.wordsMayBeRead
       && /\b(?:I['’]ll|I will|I am going to|I'm going to|I promised)\b/i.test(l.text) && namesTheThing(l.text, d.what));
-    const card = kit ? theKitsCard(d, kit, r, raised, now, { aPromiseIsKept: !!promise, theHolderSaidTheyWould }) : null;
+    const card = kit ? theKitsCard(d, kit, r, now, { aPromiseIsKept: !!promise, theHolderSaidTheyWould }) : null;
     out.push({
       id: d.id,
       who,
@@ -325,7 +328,6 @@ function theKitsCard(
   d: AHandoff & { then?: string | null },
   kit: TheKitsBlockerCard,
   r: WhoIsReading,
-  raised: ABlocker['raised'],
   now: Date,
   said: { aPromiseIsKept: boolean; theHolderSaidTheyWould: boolean } = { aPromiseIsKept: false, theHolderSaidTheyWould: false },
 ): Partial<ABlocker> & { on: string | null; tried?: string } {
@@ -351,6 +353,7 @@ function theKitsCard(
   /* First names, as the kit names people on the lead's board (B-10). */
   const waiter = d.fromParticipantId === r.meId ? 'You' : from;
   out.who = waiter;
+  out.raised = whenTheWaitBegan(d as any, now, waiter);
   const forWhat = holder === 'You' ? what.replace(/^(?:her|his|their)\s+/i, 'your ') : what;
   if (holder) out.says = `${waiter} ${waiter === 'You' ? 'are' : 'is'} waiting on ${holder === 'You' ? 'you' : holder} for ${forWhat.charAt(0).toLowerCase()}${forWhat.slice(1).replace(/[.\s]+$/, '')}.`;
   /* Affects: the deal, and what it holds; or, where it holds no number, who decides once it comes. */

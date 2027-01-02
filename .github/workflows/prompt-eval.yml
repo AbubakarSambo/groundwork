@@ -36,7 +36,19 @@ on:
       - "tools/score_run.py"
       - "docs/baseline.json"
       - ".github/workflows/prompt-eval.yml"
-  workflow_dispatch: {}
+  # By hand, for a test: the one call (one-call-hears-the-check-in.ts) in place of the live conversation, and some of the scenarios.
+  #   gh workflow run prompt-eval.yml --ref <branch> -f conversation="one call" -f scenarios='["sales","renewal","pip","cofounder","recognition"]'
+  workflow_dispatch:
+    inputs:
+      conversation:
+        description: Which conversation is played
+        type: choice
+        options: [the live one, one call]
+        default: the live one
+      scenarios:
+        description: 'The scenarios, as a JSON list, each played in a part of its own. Empty plays all 24.'
+        type: string
+        default: ''
 
 concurrency:
   group: prompt-eval-${{ github.ref }}
@@ -44,7 +56,7 @@ concurrency:
 
 jobs:
   run:
-    name: Scenarios (${{ matrix.part }})
+    name: Scenarios (${{ inputs.scenarios && matrix.only || strategy.job-index }})
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
@@ -54,23 +66,12 @@ jobs:
       matrix:
         # Packed by how long each scenario took on the first run (6 December 2026, minutes in
         # brackets), so no part waits on another. Sales (three sessions of four people) is the floor.
-        include:
-          - part: 1
-            only: sales                                       # 38.5
-          - part: 2
-            only: seniorhire,snapshot                         # 24.6 + 9.2
-          - part: 3
-            only: loans,renewal,pip                           # 16.4 + 10.9 + 9.1
-          - part: 4
-            only: pulse,openread,handover                     # 8.8 + 8.7 + 8.6
-          - part: 5
-            only: board,recognition,newmanager                # 8.1 each
-          - part: 6
-            only: discovery,crisis,realign                    # 8.1 + 8.0 + 7.8
-          - part: 7
-            only: implementation,project,workplan,advisor     # 7.5 + 7.1 + 6.9 + 4.2
-          - part: 8
-            only: updates,shock,cofounder,drift,contractreview  # 6.8 + 6.5 + 5.5 + 5.3 + 4.9
+        # By part: 38.5; 24.6 + 9.2; 16.4 + 10.9 + 9.1; 8.8 + 8.7 + 8.6; 8.1 each; 8.1 + 8.0 + 7.8; 7.5 + 7.1 + 6.9 + 4.2;
+        # 6.8 + 6.5 + 5.5 + 5.3 + 4.9.
+        only: >-
+          ${{ fromJSON(inputs.scenarios || '["sales", "seniorhire,snapshot", "loans,renewal,pip", "pulse,openread,handover",
+          "board,recognition,newmanager", "discovery,crisis,realign", "implementation,project,workplan,advisor",
+          "updates,shock,cofounder,drift,contractreview"]') }}
 
     services:
       postgres:
@@ -78,7 +79,7 @@ jobs:
         env:
           POSTGRES_USER: groundwork
           POSTGRES_PASSWORD: groundwork
-          POSTGRES_DB: groundwork_eval
+          POSTGRES_DB: ${{ inputs.conversation == 'one call' && 'gw_sweep_eval' || 'groundwork_eval' }}
         ports:
           - 5432:5432
         options: >-
@@ -88,8 +89,10 @@ jobs:
           --health-retries 10
 
     env:
-      DATABASE_URL: postgresql://groundwork:groundwork@127.0.0.1:5432/groundwork_eval
+      DATABASE_URL: postgresql://groundwork:groundwork@127.0.0.1:5432/${{ inputs.conversation == 'one call' && 'gw_sweep_eval' || 'groundwork_eval' }}
       NODE_ENV: development
+      # Who gets the new conversation (the-lean-conversation.ts). Empty is nobody.
+      NEW_CONVERSATION_FOR: ${{ inputs.conversation == 'one call' && 'everyone' || '' }}
       TZ: UTC
       PORT: "3000"
       CORS_ORIGINS: http://127.0.0.1:5173
@@ -151,18 +154,18 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: eval-part-${{ matrix.part }}
+          name: eval-part-${{ strategy.job-index }}
           path: |
             api/journey/all-24/out/*.json
             api/journey/all-24/out/run.log
           retention-days: 1
           if-no-files-found: ignore
 
-      - name: API log, only when the part failed
-        if: failure()
+      - name: API log, when the part failed, and always for the one call
+        if: failure() || (always() && inputs.conversation == 'one call')
         uses: actions/upload-artifact@v4
         with:
-          name: eval-api-log-${{ matrix.part }}
+          name: eval-api-log-${{ strategy.job-index }}
           path: api/api.log
           retention-days: 1
           if-no-files-found: ignore
@@ -170,7 +173,8 @@ jobs:
   score:
     name: Score against the baseline
     needs: run
-    if: always()
+    # Some of the scenarios are not a run that the baseline can be held against.
+    if: always() && !inputs.scenarios
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -257,5 +261,60 @@ jobs:
         with:
           name: eval-judged
           path: api/judged/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Proof, what is in the way, questions asked again and how each chat ended (eval-bench/asked.ts), beside two saved runs of the old
+  # conversation. It reports only. Red means some chats could not be read, or the reader got a known chat wrong.
+  asked:
+    name: What was asked (reports only)
+    needs: run
+    if: always() && needs.run.result != 'cancelled' && inputs.conversation == 'one call'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      GEMINI_PROJECT_ID: ${{ secrets.GEMINI_PROJECT_ID }}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - run: npm ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: eval-part-*
+          path: run/parts
+
+      - name: Test the reader on chats whose answers are known
+        run: |
+          set -o pipefail
+          npm run -s eval:asked -- --controls | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Read the chats
+        if: always()
+        run: |
+          set +e
+          npm run -s eval:asked -- --name "the one call" ../run/parts > asked.md
+          CODE=$?
+          cat asked.md >> "$GITHUB_STEP_SUMMARY"
+          exit $CODE
+
+      - name: Keep what was read
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-asked
+          path: api/asked.md
           retention-days: 7
           if-no-files-found: ignore

@@ -36,8 +36,10 @@ describe("the lead's morning reads the day a wait began, never the day it was wr
     expect(lines.join('\n')).not.toContain('since 4 January');
   });
 
-  it('a wait nobody gave an earlier day for still reads the day it was written down, today', () => {
-    expect(fatimasMorning([{ ...THE_MINISTRY, waitingSince: null }]).join('\n')).toContain('since Monday 4 January.');
+  it('a wait nobody gave a first day for is said with no day in the morning, never the day it was written down', () => {
+    const lines = fatimasMorning([{ ...THE_MINISTRY, waitingSince: null }]);
+    expect(lines).toContain('Tunde is waiting on the Ministry of Finance for approval of the IDEC for the sugar refinery spare parts.');
+    expect(lines.join('\n')).not.toContain('4 January');
   });
 
   it('a wait on the lead herself reads the day it began too, in the sales morning', () => {

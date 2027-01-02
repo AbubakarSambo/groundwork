@@ -35,7 +35,7 @@ import { fileTheFeeNotesDueOnAnEvent } from './a-fee-note-due-on-an-event';
 import { aSaleWonIsAnInvoiceToRaise } from './raising-invoices-on-time';
 import { withAClaim } from './a-claim-on-a-record-is-checked-first';
 import { withTheStageKept, theStagesToKeep, theStagesKept, withoutTheStagesItsLinesPut, whereItStands, STAGES_KEPT } from './a-deals-stages-are-kept';
-import { theFilingsOnItems, itShowsSomething, howTheLineWasProved, HOW_IT_WAS_PROVED_IN_WORDS, WHAT_PROOF_READS } from './the-proof-on-each-item';
+import { theFilingsOnItems, itIsAPayment, itIsASignedOrder, itShowsSomething, howTheLineWasProved, HOW_IT_WAS_PROVED_IN_WORDS, WHAT_PROOF_READS } from './the-proof-on-each-item';
 import { aDealTheLeadNamedBecomesTheReps } from './one-deal-per-customer';
 import { aDealNamedAsAPerson, theDealThePersonIsAt, thePersonsDetailsOnTheDeal, theQuestionBefore, theMessageALineIsIn } from './a-deals-contact-is-never-a-deal';
 import { theAimsCountedNow } from './an-aim-is-counted-now';
@@ -449,7 +449,7 @@ export class BoardListener {
        * of the model's own tries, or a timeout) was taken as "no records", so the items silently kept what an older reading wrote. It is asked
        * once more, and where it fails again the failure is logged and nothing is changed.
        */
-      type TheReading = { records?: AnOfferedRecord[]; alreadyPlanned?: { id?: string; plannedId?: string }[]; noLongerSaid?: { id?: string; labels?: string[] }[]; waitsOver?: { waitId?: string; lineId?: string }[] };
+      type TheReading = { records?: AnOfferedRecord[]; alreadyPlanned?: { id?: string; plannedId?: string }[]; noLongerSaid?: { id?: string; labels?: string[]; stageToo?: boolean }[]; waitsOver?: { waitId?: string; lineId?: string }[] };
       const askTheReader = (): Promise<TheReading | null> => this.anthropic.extract<TheReading>(
         theRecordsPrompt(kind, ground?.workStages),
         [{
@@ -495,6 +495,8 @@ export class BoardListener {
         /* A file's reading of an item already on record adds what it gives, and never its stage or whose it is: the document's filing owns
            the step it shows (proof-filed-on-its-item.ts), and a file names nobody (the 21 December demo run, F4.E1). */
         .map((r) => (aFile && r.sameAs ? { ...r, stage: null, ownerParticipantId: '', ownerNamed: false, merges: [] } : r));
+      /* What was offered beside what was kept, so a reading that gave nothing and one whose records were all refused are not the same silence. */
+      this.logger.log(`Kept ${kept.length} of the ${answer.records?.length ?? 0} record(s) of ${kind} offered from check-in ${e.checkInId}.`);
       const speakerOf = new Map(lines.map((l: any) => [l.id, l.participantId]));
       /*
        * WHICH CHECK-IN SAID EACH OF A DEAL'S FOUR CRITERIA (Hafsah's answer to Needs Hafsah 7; a-deals-four-criteria): the need,
@@ -556,8 +558,8 @@ export class BoardListener {
       /* The items this check-in puts on record, which a document filed on nothing is read against again. */
       const cameOnRecord: string[] = [];
       /* `from`: the line that puts it at the stage, kept with the stage, so the account reads that line as what the stage rests on. */
-      const theStageOf = (a: any, stage: string | null | undefined, fields: unknown, at: Date, from?: string | null) => {
-        const kept = withTheStageKept(fields, stage, at, 'check-in', { stage: a.stage ?? null, since: (a.sourceEntryId && saidOn.get(a.sourceEntryId)) || (a.createdAt ? new Date(a.createdAt) : null) }, from);
+      const theStageOf = (a: any, stage: string | null | undefined, fields: unknown, at: Date, from?: string | null, tookBack = false) => {
+        const kept = withTheStageKept(fields, stage, at, 'check-in', { stage: a.stage ?? null, since: (a.sourceEntryId && saidOn.get(a.sourceEntryId)) || (a.createdAt ? new Date(a.createdAt) : null) }, from, tookBack);
         /* Kept in hand too, so a second line about the same deal in this check-in adds to what the first one wrote. */
         a.fields = kept;
         return kept;
@@ -639,18 +641,22 @@ export class BoardListener {
            * A CHECK-IN NEVER MOVES A DEAL BACK A STAGE (the four criteria, Drop Access test bed, 18 October). Juja Hardware was at
            * Pitched; Joseph said the owner "still wants 5 units", which reads as the customer's need, and the deal went back to Need
            * established. On a sales team, a stage earlier than the one on record is not taken from a check-in; the lead can still
-           * move it on the board.
+           * move it on the board. Whoever's deal it is can take back what they said of it (1 January 2027: Femi said twice that two facilities
+           * had not been submitted, and both stayed Won). What the lead set or a file shows is not theirs to take back.
            */
           /* Where it stands is its stages' owner's, the lines and the files together (whereItStands, a-deals-stages-are-kept.ts). */
           /* An invoice or a loan is read by its own reader (fileTheBillsSaid), which alone says what it is and where it stands. A bank slip for MDT-001, read
              here, made the invoice an office's item; its own reader no longer found it, and put a second MDT-001 on the board as the one paid (27 December
              Busara recording, B4.5). Its details are still taken. */
           const readElsewhere = (COLLECTIONS_ITEM_KINDS as readonly string[]).includes(String(same.kind)) && r.kind !== same.kind;
-          const stageSaid = r.stage && !readElsewhere && !(isASalesKind(kind) && r.kind === 'deal' && anEarlierStage(r.stage, same.stage, ground?.workStages)) ? r.stage : null;
+          const tookBack = !!r.stage && speaker === same.ownerParticipantId && (answer?.noLongerSaid ?? []).some((g) => g?.stageToo === true && String(g.id) === String(same.id))
+            && (theStagesKept(same.fields).slice(-1)[0]?.by ?? 'check-in') === 'check-in'
+            && !filed.some((f) => f.workItemId === String(same.id) && (itIsAPayment(f) || itIsASignedOrder(f)));
+          const stageSaid = r.stage && !readElsewhere && !(!tookBack && isASalesKind(kind) && r.kind === 'deal' && anEarlierStage(r.stage, same.stage, ground?.workStages)) ? r.stage : null;
           const before = same.fields;
           const fields = overWhatTheLeadSet(same.fields, stamped(r, before, theStageOf(same, stageSaid, !same.ownerParticipantId && r.ownerParticipantId && r.ownerParticipantId === speakerOf.get(r.sourceEntryId)
             ? withAClaim(withTheirSources({ ...((same.fields as any) ?? {}), ...r.fields }, r.fields, sourceOf(r)), r.ownerParticipantId, r.sourceEntryId ?? null, new Date())
-            : withTheirSources({ ...((same.fields as any) ?? {}), ...r.fields }, r.fields, sourceOf(r)), saidAt(r), r.sourceEntryId)));
+            : withTheirSources({ ...((same.fields as any) ?? {}), ...r.fields }, r.fields, sourceOf(r)), saidAt(r), r.sourceEntryId, tookBack)));
           same.fields = fields;
           const stage = whereItStands(fields) ?? stageSaid;
           /* What it is follows the latest reading too (D-03-R7-02): Ruth's Kigulya fridge was read as an office's item before the check-in
@@ -712,7 +718,6 @@ export class BoardListener {
       }
       await theOnesNoLongerRead();
       await endTheWaitsThisReadingEnds();
-      this.logger.log(`Kept ${kept.length} record(s) of ${kind} from check-in ${e.checkInId}.`);
       await linkTheWaitsToTheirItems(this.prisma, e.groundId, { itemOfLine });
       if (isASalesKind(kind)) await this.fileTheBuyingDatesSaid(e.groundId, lines, saidIn);
       return cameOnRecord;
@@ -963,14 +968,21 @@ export class BoardListener {
          promise, so the reading judges each kept line again and a line about something else never stays because it fell outside what it was
          shown (retest 23, D-02-R22-05: Musa's insurance line stayed on Achieng's promise to attach Powerline's explanation). */
       const kept = promises.map((p) => p.saidSinceEntryId).filter(Boolean) as string[];
-      const read = { select: { id: true, participantId: true, text: true, createdAt: true, standing: true } };
+      const read = { select: { id: true, participantId: true, text: true, createdAt: true, standing: true, summary: true, checkInId: true } };
       const [newest, keptRows] = await Promise.all([
         db.recordEntry.findMany({ where: { disputedAt: null, ...theLinesThisReaderMayRead(THE_LEAD), participant: { groundId }, createdAt: { gt: since } }, ...read, orderBy: { createdAt: 'desc' }, take: 60 }).catch(() => []),
         kept.length ? db.recordEntry.findMany({ where: { id: { in: kept }, disputedAt: null, ...theLinesThisReaderMayRead(THE_LEAD), participant: { groundId } }, ...read }).catch(() => []) : [],
       ]);
       const rows = [...((newest ?? []) as any[]), ...((keptRows ?? []) as any[]).filter((k) => !((newest ?? []) as any[]).some((n) => n.id === k.id))]
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      const lines = rows.filter((l) => l.standing !== 'cannot be true').map((l) => ({ id: String(l.id), participantId: l.participantId ?? null, text: cleanText(l.text), createdAt: l.createdAt })).filter((l) => l.text).reverse();
+      /* Each with the question it answered and its one reading, as the items' reader is given it (2 January 2027): Mei's "The calendar page opens
+         in two seconds now" answered "Did you get to load one month at a time?", and read bare it was about no promise of hers. */
+      const turns: any[] = rows.length ? (((await db.conversationTurn?.findMany?.({ where: { checkInId: { in: [...new Set(rows.map((l) => l.checkInId).filter(Boolean))] } }, orderBy: { createdAt: 'asc' }, select: { checkInId: true, role: true, content: true } })?.catch?.(() => [])) ?? []) as any[]) : [];
+      const short = (t: unknown) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(-300);
+      const lines = rows.filter((l) => l.standing !== 'cannot be true').map((l) => ({
+        id: String(l.id), participantId: l.participantId ?? null, text: cleanText(l.text), createdAt: l.createdAt,
+        answers: short(theQuestionBefore(turns.filter((t) => t.checkInId === l.checkInId), String(l.text ?? ''))) || null, means: short(cleanText(l.summary ?? '')) || null,
+      })).filter((l) => l.text).reverse();
       if (!lines.length) return 0;
       const people = ((await db.groundParticipant?.findMany?.({ where: { groundId }, select: { id: true, nameGiven: true, user: { select: { firstName: true, lastName: true } } } }).catch(() => [])) ?? []) as any[];
       const nameOf = (pid: string | null) => { const p = people.find((x) => x.id === pid); return [p?.user?.firstName, p?.user?.lastName].filter(Boolean).join(' ').trim() || String(p?.nameGiven ?? '').trim() || 'Somebody'; };

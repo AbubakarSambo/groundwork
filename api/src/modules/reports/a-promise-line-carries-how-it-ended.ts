@@ -1,3 +1,4 @@
+import { theDayItEnded } from '../conversation/what-happened-to-what-they-said';
 import { theDayInWords } from '../board/the-day-in-words';
 import { thePromisesNow } from '../board/where-each-thing-stands-now';
 
@@ -27,7 +28,8 @@ export function howEachPromiseEnded(promises: readonly APromiseThatEnded[]): (li
   return (lineId) => {
     const p = lineId ? ended.get(String(lineId)) : undefined;
     if (!p) return null;
-    const on = p.settledAt ? ` on ${theDayInWords(new Date(p.settledAt))}` : '';
+    const day = theDayItEnded(p.settledAt);
+    const on = day ? ` on ${theDayInWords(day)}` : '';
     return p.status === 'DONE' ? `This promise has since been done${on}, so it is no longer owed.` : `This promise was settled as not done${on}.`;
   };
 }

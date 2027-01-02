@@ -130,7 +130,7 @@ describe('where each numbered thing stands when she asks', () => {
     expect(ended).toContain('TED/IDEC/2026/0418 sugar refinery spare parts');
     waits[0].status = 'WAITING'; waits[0].clearedAt = null;
     const [open] = await standsNow(prisma, [SENT_LIST[1]]);
-    expect(open).toContain('Tunde Adeyemi is waiting on the Ministry of Finance for the spare parts approval, since Monday 4 January');
+    expect(open).toContain('Tunde Adeyemi is waiting on the Ministry of Finance for the spare parts approval.');
   });
 
   it('a number with no record of its own is said by its words, and one whose record is gone says so', async () => {

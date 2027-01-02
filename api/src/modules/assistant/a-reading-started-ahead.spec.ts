@@ -22,11 +22,11 @@ describe('a reading started ahead', () => {
     expect(engine.extract).toHaveBeenCalledTimes(3);
   });
 
-  it('that failed is asked again by the door, never thrown', async () => {
+  it('that failed is a failure to the door that asks for it, as if it had asked itself, and is not kept for the next one', async () => {
     const engine = { extract: jest.fn().mockRejectedValueOnce(new Error('busy')).mockResolvedValue({ is: 'note' }) };
     const ahead = new ReadingsStartedAhead();
-    await ahead.toStart(engine)!.extract!(...asks('hello'));
-    expect(await ahead.toRead(engine)!.extract!(...asks('hello'))).toBeNull();
+    void ahead.toStart(engine)!.extract!(...asks('hello')).catch(() => undefined);
+    await expect(ahead.toRead(engine)!.extract!(...asks('hello'))).rejects.toThrow('busy');
     expect(await ahead.toRead(engine)!.extract!(...asks('hello'))).toEqual({ is: 'note' });
   });
 });
