@@ -531,13 +531,13 @@ describe('a correction that names only the wrong part of what they said', () => 
   });
 
   /* They name the old time more loosely than they first said it, so no words of the correction stand in the first message (2 January 2027: both lines stood). */
-  const moreLoosely = (corrects: object, first: string[] = ['She starts on the 6th of June']) => {
+  const moreLoosely = (corrects: object, first: string[] = ['She starts on the 6th of June'], day = 'the 6th of June') => {
     const line = (id: string, from: number, x: object) => ({ id, from: [from], whoMaySee: 'the people in this check-in', ...x });
     return theRecordLinesIn({
       ...anAssessmentHolding(),
       messages: [1, 2, 3].map((n) => ({ n, turnId: `t${n}`, where: 'check-in', at: null })),
       claims: [...first.map((words, i) => line(`r1.claims.${i}`, 1, { words, proof: 'said' })), line('r1.claims.8', 2, { words: 'The desk has come', proof: 'said' }), line('r1.claims.9', 3, { words: 'she starts in July, not in June', proof: 'said' })],
-      dates: [line('r1.dates.0', 1, { words: 'the 6th of June', when: 'the 6th of June' })],
+      dates: [line('r1.dates.0', 1, { words: day, when: day })],
       corrections: [line('r1.corrections.0', 3, { words: 'she starts in July, not in June', shouldSay: 'She starts in July.', ...corrects })],
     } as any, () => true);
   };
@@ -557,6 +557,20 @@ describe('a correction that names only the wrong part of what they said', () => 
     const now = standing(moreLoosely({ correctsMessage: 1, correctsWords: 'not in June' }, ['She starts on the 6th of June', 'the office has no heating']));
     expect(now).toContain('She starts on the 6th of June');
     expect(now).toContain('the office has no heating');
+  });
+  /* Ladi's opening message stood whole on the lead's board beside the corrected date (the WhatsApp run of 2 January 2027). */
+  describe('a message that said several things', () => {
+    const SAID = ['The Senate Committee on Trade wrote to Kanem Sugar today.', 'They want our production figures for 2026 by Wednesday 13 January.', 'I sent the letter to headquarters this morning.'];
+    const now = (first: string[], correctsWords: string) => standing(moreLoosely({ correctsMessage: 1, correctsWords, shouldSay: 'The committee wants the figures by Friday 15 January.' }, first, 'by Wednesday 13 January'));
+    it.each([SAID[1], 'by Wednesday 13 January', 'They want the figures by Wednesday 13 January.', ''])('kept as one line, it does not stand with the old date, when the old words are given as "%s"', (correctsWords) => {
+      expect(now([SAID.join(' ')], correctsWords)).not.toContain('13 January');
+      expect(now([SAID.join(' ')], correctsWords)).toContain('15 January');
+    });
+    it('kept as three, only the old date goes', () => {
+      expect(now(SAID, SAID[1])).not.toContain('13 January');
+      expect(now(SAID, SAID[1])).toContain(SAID[0]);
+      expect(now(SAID, SAID[1])).toContain(SAID[2]);
+    });
   });
   it('never takes the message of the correction itself as the one it corrects', () => {
     expect(standing(moreLoosely({ correctsMessage: 3, correctsWords: 'in June' }))).toMatch(/July/);
