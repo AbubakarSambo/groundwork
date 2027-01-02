@@ -1,5 +1,13 @@
 # Morning report
 
+## 2 January 2027: an amount keeps the currency it was said in, and no other (LIVE)
+
+In one of the 54 chats of the second run, somebody said a repair costs 38,000, and the board said KES 38,000. Nobody had said a currency. The cause was our own instruction, which told the model to write every amount "with its currency sign". It now says to write the sign only where the currency was said, or the item already holds it.
+
+How it meets the five rules. One, the instruction that asked for the sign is the cause, and it is the only place that asked for it. Two, the instruction is corrected and no check was added after it. Three, the currency comes only from the person's words or the item. Four, the model reads the line, and no list of currencies was added. Five, this is an instruction to the model, so only a real run can show that it works, and that has not been done yet.
+
+**Tell Hafsah this**: an amount said with no currency is now shown with no currency.
+
 ## 2 January 2027: how a wait is said when nobody gave the day it began (LIVE)
 
 **This is a wording decision made for Hafsah, under the permission Abubakar gave on 1 January.** Somebody can tell Groundwork about a wait long after it began. The day they told it is not the day the wait began, so the two are now said differently.
