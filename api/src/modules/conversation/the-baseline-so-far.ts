@@ -132,10 +132,10 @@ export const THE_BASELINE_FOLLOW_UP_REMINDER = `# For this person, this turn
 
 Ask exactly one question, and it is about what they have just said, as the part above says. It is not about one of the nine. Do not ask for proof, numbers, dates or documents, and never give an example of an answer: no "for instance", no "such as". Do not coach, and do not suggest what they should do.`;
 
-/** The turn on which all nine are learned. Read last. */
-export const THE_BASELINE_CLOSING_REMINDER = `# For this person, all nine things are learned, so this turn closes
+/** The turn on which all nine are learned. Read last. It asks for more, because only they can say they are done. */
+export const THE_BASELINE_CLOSING_REMINDER = `# For this person, all nine things are learned, so there is one question left
 
-Do not ask a question in this turn. Do not use a question mark anywhere in it. In two short sentences, thank them in plain words for telling you how their work looks from where they sit, and say what happens next, in your own words: that the others on the team are being asked as well, and that Groundwork will then show where people see the work the same way and where they do not. Do not repeat what they told you, do not praise it, and do not say what their lead wants or thinks.`;
+In two short sentences, thank them in plain words for telling you how their work looks from where they sit, and say what happens next, in your own words: that the others on the team are being asked as well, and that Groundwork will then show where people see the work the same way and where they do not. Do not repeat what they told you, do not praise it, and do not say what their lead wants or thinks. Then ask, in your own words, whether there is anything more they want to say, and ask nothing else.`;
 
 /** The turn on which they have asked to finish and have said enough. Read last. */
 export const THE_BASELINE_FINISH_REMINDER = `# For this person, they have asked to finish, so this turn closes

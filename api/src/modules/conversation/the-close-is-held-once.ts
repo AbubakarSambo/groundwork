@@ -171,16 +171,8 @@ export function lastSubstantiveTurn(personSaid: string[]): string {
 const A_FAREWELL =
   /(\b(?:this|the|our) (?:check-in|session|conversation) (?:will |is going to )?(?:continue|resume|pick up|carry on)s? (?:in|next|on|after)\b|\bwe(?:'ll| will) (?:speak|talk) again\b|\bspeak soon\b|\bsee you (in|next|soon|then)\b|\btalk soon\b|\buntil next time\b|\byour report is (ready|yours|now yours)\b|\bthe report is yours\b|\bnothing in it needs acting on\b|\bnothing to act on\b|\bthat is everything for (today|now)\b|\bwe are done here\b|\bthanks for your time\b)/i;
 
-/**
- * A GOODBYE WITHOUT THE MARKER IS STILL A CLOSE. Smoke run, 20 Sep 2026: "Your report is ready now,
- * and nothing in it needs acting on today. Speak soon." shipped as an ordinary turn because the model
- * left the marker off, so the product never ruled on the close, the person said "Ok, thank you", and
- * got "That did not come out right" with a hold underneath. The farewell IS the signal.
- */
 /** Any goodbye in it at all, question or not. For a turn the product has decided is not the last. */
 export const hasAGoodbye = (reply: string): boolean => A_FAREWELL.test(reply ?? '');
-
-export const saysGoodbye = (reply: string): boolean => A_FAREWELL.test(reply ?? '') && !/\?\s*$/.test((reply ?? '').trim());
 
 /**
  * A HELD CLOSE DOES NOT RECITE THE RECAP AGAIN. On a live check-in (21 Sep 2026) the close was held

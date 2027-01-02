@@ -25,7 +25,7 @@ describe('no floor of answers, anywhere', () => {
 
   it('the engine and the server read the one gate', () => {
     expect([...SRC.matchAll(/almostNothingHereYet\(/g)].length).toBeGreaterThanOrEqual(2);
-    const mayClose = SRC.slice(SRC.indexOf('private async mayClose('), SRC.indexOf('private closesInOtherWords('));
+    const mayClose = SRC.slice(SRC.indexOf('private async mayClose('), SRC.indexOf('async *sendMessageStream('));
     expect(mayClose).toContain('almostNothingHereYet(');
     const complete = SRC.slice(SRC.indexOf('async complete('), SRC.indexOf("return this.finishTheSession(checkIn, 'the person'"));
     expect(complete).toContain('almostNothingHereYet(');
@@ -44,7 +44,7 @@ describe('no floor of answers, anywhere', () => {
    * finish is let out before anything else is considered.
    */
   it('somebody who asked to finish is let out first', () => {
-    const mayClose = SRC.slice(SRC.indexOf('private async mayClose('), SRC.indexOf('private closesInOtherWords('));
+    const mayClose = SRC.slice(SRC.indexOf('private async mayClose('), SRC.indexOf('async *sendMessageStream('));
     const out = mayClose.indexOf('askedToFinish(personSaid))) return { ready: !nothingRealWasSaid(personSaid) };');
     expect(out).toBeGreaterThan(-1);
     expect(out).toBeLessThan(mayClose.indexOf('almostNothingHereYet('));

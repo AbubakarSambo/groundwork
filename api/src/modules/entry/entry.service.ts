@@ -194,17 +194,8 @@ function scenarioOrNothing(input?: string | null): GroundScenario | null {
 
 const DEFAULT_SCENARIO = GroundScenario.NEW_PROJECT;
 
-// The ENTRY session-completion phrase list (the anonymous-flow end detector). NOTE: this is
-// ONE of four uncoordinated end-detection sources (see BEHAVIOR_INVENTORY.md D / task_35534866:
-// auth closesInOtherWords (marker, or asked-to-finish plus no question), this list, entry.controller '[session complete]', client
-// SESSION_END_PATTERNS). They do NOT match - the behavior-entry-report-end tripwire surfaces it.
 /** Said when a setup another person typed is sent to be kept under this sign-in (D-024). */
 export const A_SETUP_IS_ITS_WRITERS = 'This set-up was started by somebody else on this browser, so it is not kept for you. Start your own set-up.';
-
-export const ENTRY_COMPLETION_PHRASES = [
-  '[session complete]', 'here is what you shared', 'here is what you shared',
-  'what you shared is saved as it is', 'cannot be verified from this account', 'your contribution is saved',
-];
 
 /*
  * THE SETUP ADDENDUM, SHORTENED (Hafsah, 30 October 2026: the first experience must score 8.5 for "a normal person who has no

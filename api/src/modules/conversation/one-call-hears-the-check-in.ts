@@ -167,9 +167,9 @@ export function whatTheyCouldNotSayBefore(earlier: (WhatWeHave | null)[], theLea
 export const IS_THERE_ANYTHING_ELSE = 'Is there anything else you would like to add?';
 /** Whether that is what our last message asked them. */
 export const weAskedForMore = (ours: string | null | undefined): boolean => !!ours?.includes(IS_THERE_ANYTHING_ELSE);
-/** What is sent where the check-in stays open and nothing was asked: what was said, unless it closes, and that question after it. */
-export const itStaysOpen = (said: string): { reply: string; put: AQuestionPut[] } =>
-  ({ reply: [said.trim(), IS_THERE_ANYTHING_ELSE].filter(Boolean).join('\n\n'), put: [{ item: '', asks: 'anything_else' }] });
+/** What is sent where the check-in stays open and nothing was asked: what was said, unless it closes, and that question after it. Where they have been asked it enough, what was said stands on its own. */
+export const itStaysOpen = (said: string, askedEnough = false): { reply: string; put: AQuestionPut[] } =>
+  askedEnough && said.trim() ? { reply: said.trim(), put: [] } : ({ reply: [said.trim(), IS_THERE_ANYTHING_ELSE].filter(Boolean).join('\n\n'), put: [{ item: '', asks: 'anything_else' }] });
 
 const ASKED_ALREADY = 'YOUR MESSAGE WAS NOT SENT. You have already asked them that. Leave it, and ask about something in still_open that you have not asked about. When there is nothing, ask whether there is anything else.';
 const ONE_IS_NOT_ANSWERED = 'YOUR MESSAGE WAS NOT SENT. Before you ask whether there is anything else, ask once more, in other words, the question in not_answered that you have asked only once.';

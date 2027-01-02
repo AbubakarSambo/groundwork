@@ -1,4 +1,4 @@
-import { withoutTheGoodbye, saysGoodbye, hasAGoodbye } from './the-close-is-held-once';
+import { withoutTheGoodbye, hasAGoodbye } from './the-close-is-held-once';
 
 /**
  * "THIS CHECK-IN WILL CONTINUE IN TWO WEEKS", THEN "ONE MORE BEFORE THIS CLOSES".
@@ -19,15 +19,15 @@ describe('the check-in continuing is a goodbye', () => {
   });
 
   it('is read as a goodbye', () => {
-    expect(saysGoodbye('This check-in will continue in two weeks.')).toBe(true);
-    expect(saysGoodbye('The session continues next week.')).toBe(true);
-    expect(saysGoodbye('We will speak again next time.')).toBe(true);
+    expect(hasAGoodbye('This check-in will continue in two weeks.')).toBe(true);
+    expect(hasAGoodbye('The session continues next week.')).toBe(true);
+    expect(hasAGoodbye('We will speak again next time.')).toBe(true);
   });
 
   it("and the person's own commitment to continue is never taken for one", () => {
     const theirs = 'You will continue to follow up with the committee, and you will speak with the head of credit within two days.';
-    expect(saysGoodbye(theirs)).toBe(false);
+    expect(hasAGoodbye(theirs)).toBe(false);
     expect(withoutTheGoodbye(theirs)).toBe(theirs);
-    expect(saysGoodbye('This conversation is about your credit sales target for this quarter.')).toBe(false);
+    expect(hasAGoodbye('This conversation is about your credit sales target for this quarter.')).toBe(false);
   });
 });

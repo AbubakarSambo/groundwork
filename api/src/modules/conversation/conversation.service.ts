@@ -230,7 +230,7 @@ import { onlyTheRulesThisTurnNeeds, whatWasLeftOut } from './only-the-rules-this
 import { THE_OPENER_IS_ONE_MESSAGE, theRosterAlreadySaysWhoTheyAre, theFirstReplyWhenTheyWroteFirst } from './the-first-thing-it-says-is-its-own-job';
 import { whatItWouldRestOn, whatAFirstOpeningRestsOn, nothingChangedSince, thePreparedOpeningIn, theOpeningAsRead, writeOnlyTheQuestion, whatItWasBasedOn, KEPT_IN_THE_PLAN_AS, type APreparedOpening } from './the-opening-prepared-in-advance';
 import { SentenceGate, screen, whatIsSaidWhenNothingIsLeft, hitLogLine, needsAFreshAsk } from './nothing-invented-reaches-them';
-import { whatIsConcreteIn, THE_ONE_CONCRETE_THING, withoutTheGoodbye, isAnAcknowledgement, takenAsSaidAndOn, saysGoodbye, hasAGoodbye, withoutTheHomework, withinTheHomeworkBudget, withoutWhatWasAlreadySaid } from './the-close-is-held-once';
+import { whatIsConcreteIn, THE_ONE_CONCRETE_THING, withoutTheGoodbye, isAnAcknowledgement, takenAsSaidAndOn, hasAGoodbye, withoutTheHomework, withinTheHomeworkBudget, withoutWhatWasAlreadySaid } from './the-close-is-held-once';
 import { aPromiseTheyNeverMade, whatIsLeftToSend } from './a-promise-they-never-made';
 import { withoutARecordClaimNobodyHolds } from './a-record-claim-nobody-holds';
 import { itWasTakenFurther } from '../reports/what-they-said-they-did-about-it';
@@ -3142,6 +3142,10 @@ export class ConversationService {
     let theyAskedUs = false;
     /* They have just answered whether there is anything else to add, and put nothing right in doing so: with nothing left to ask, that is where it ends. */
     let theyWereAskedForMore = false;
+    /* Our own fixed question may not be put again: it was the last thing we asked, or they have had it twice in this check-in. */
+    let askedForMoreEnough = false;
+    /* Whether they said they are done: their words, what their message was read to mean, or their answer to the read-back. Nothing the model writes. */
+    let theySaidTheyAreDone = askedToFinish([message]);
     /* What the one call heard, and the messages it read: the list is kept from it when the reply is saved. */
     let heard: TheOneTurn | null = null;
     let whatItRead: { id: string; role: TurnRole; content: string | null }[] = [];
@@ -3156,7 +3160,7 @@ export class ConversationService {
       /* After the read-back, a correction is answered on the line it names, through the claim probe (the-read-back.ts). */
       const answeredOnItsLine = (await this.aCorrectionOfTheReadBack(checkIn as any, personTurn.id, message).catch(() => null))
         ?? (oneCall ? null : await this.aTypedFinish(turns, message, whatTheyMeant).catch(() => null));
-      const kept = oneCall ? await this.prisma.checkIn.findUnique({ where: { id: checkIn.id }, select: { whatWeHave: true, closeHeldAt: true } }).catch(() => null) : null;
+      const kept = await this.prisma.checkIn.findUnique({ where: { id: checkIn.id }, select: { whatWeHave: true, closeHeldAt: true } }).catch(() => null);
       whatItRead = turns;
       /* The reply, with what was added to the prompt: from the one call, or as before where this check-in is not heard by it or it gave nothing. */
       const theReply = async (added = ''): Promise<string> => {
@@ -3208,7 +3212,10 @@ export class ConversationService {
       itAskedTheRole = theModelSaidItAskedTheRole(rawReply);
       /* From the reading the reply already waited for, never from a mark the model puts on its reply: it left the mark off, and "So the Senate Committee wants the figures by Friday 15 January." was cut as Ladi's own words handed back (2 January 2027). */
       theyCorrectedMe = await theyCorrectedUs();
-      theyWereAskedForMore = !oursIsStillOpen && !theyCorrectedMe && weAskedForMore(ourLastTurn?.content);
+      theySaidTheyAreDone ||= (await whatTheyMeant)?.kind === 'finished' || textHadCloseMarker(answeredOnItsLine ?? '');
+      /* The read-back asks whether anything is missing or wrong, so it is asked there too. The one call says for itself when it is over. */
+      askedForMoreEnough = !oneCall && (weAskedForMore(ourLastTurn?.content) || turns.filter((t) => t.role === TurnRole.AI && weAskedForMore(t.content)).length >= 2);
+      theyWereAskedForMore = !oneCall && !oursIsStillOpen && !theyCorrectedMe && (askedForMoreEnough || !!kept?.closeHeldAt);
       /*
        * WHETHER THEY ASKED FOR SOMETHING TO BE PASSED ON IS THE READING OF THEIR MESSAGE (20-day run, retest 13, D-08-R13-01). It was only the
        * mark the model put on its reply, and a reply that also closed left it off: Faith asked Amani for the 2027 room rates, the child policy,
@@ -4155,25 +4162,18 @@ export class ConversationService {
       void Promise.resolve(theDifferencesTheReplyRaised(this.prisma, { groundId: checkIn.groundId, participantId: checkIn.participantId, reply, theirWords: message, on: new Date() }, this.anthropic as any)).catch(() => undefined);
     }
 
-    // Two detectors, union. The model states plainly that it is closing (the
-    // [[SESSION_COMPLETE]] marker in ENGINE_RULES), and the old phrase matching
-    // stays as a backstop for a turn where the model forgets the marker.
-    //
-    // Why: a live 12-session run closed cleanly only 18% of the time, and three
-    // of the genuine misses were off by ONE WORD - the model wrote "here is what
-    // is in your record" where the list wanted "here is what is NOW in your
-    // record". No phrase list is ever complete, so the model says it outright
-    // instead. Costs nothing: it rides on the reply it was already generating.
     /*
      * THEY SAID THEY ARE DONE, SO IT CLOSES, WHATEVER THE MODEL WROTE (pilots, 13 October 2026, problems 4 and E7), at any point: there is
      * no floor of answers before a person may leave (Hafsah, 2 November 2026). What they said is kept. A question never closes it, however it
      * is worded: "Are we ending the session now. How do I know when we are done" holds the words "we are done", and it closed (31 December 2026).
+     *
+     * AND NOTHING THE MODEL WRITES CLOSES IT (2 January 2027). Its own mark, or a goodbye in its reply, used to: about 9 of 18 people in the varied
+     * chats on the live models were cut off by it. A reply that closes where nobody is done is one that asks nothing, and is met as that, below.
      */
     /* Where one call heard it, that is the one thing that says so: they said they are done, or had nothing to add when they were asked. */
-    const theyAreLeaving = heard ? (heard as TheOneTurn).ends && !answeringAnOffer : !theyAskedUs && !answeringAnOffer && askedToFinish([message]);
+    const theyAreLeaving = heard ? (heard as TheOneTurn).ends && !answeringAnOffer : !theyAskedUs && !answeringAnOffer && theySaidTheyAreDone;
     if (theyAreLeaving && !hadCloseMarker) this.logger.log(`Check-in ${checkIn.id}: they said they are done; the product closes it.`);
-    const signalled = oneCall ? theyAreLeaving : !theyAskedUs && !answeringAnOffer && (hadCloseMarker || theyAreLeaving || this.closesInOtherWords(reply, message));
-    const close: { ready: boolean; sayFirst?: string } = signalled ? await this.mayClose(checkIn.id, !!(checkIn as any).isSelfCorrection, !!heard && theyAreLeaving) : { ready: false };
+    const close: { ready: boolean; sayFirst?: string } = theyAreLeaving ? await this.mayClose(checkIn.id, !!(checkIn as any).isSelfCorrection, !!heard && theyAreLeaving) : { ready: false };
     /* A close on an apology says, first, that none was owed. See an-apology-is-not-owed. */
     /* WITH THE DIRECT MORNING ON (email/a-direct-email.ts): an apology met in four words. */
     if (close.ready && isAnApology(message)) close.sayFirst = NOTHING_TO_APOLOGISE_FOR;
@@ -4206,7 +4206,7 @@ export class ConversationService {
         aiTurn = changed({ content: NOTHING_KEPT_YET_COME_BACK, askedTheRole: false });
       }
     }
-    let sessionComplete = close.ready && (theyAreLeaving || !stillAsking(aiTurn.content ?? ''));
+    let sessionComplete = close.ready;
     /*
      * A TURN THAT NEITHER ASKS NOR CLOSES IS NEVER SENT (Halden round 3, group 12 review). Read live, 23 September 2026, five answers in: "That is
      * a clear picture of the impact you want to have. The goal of 30,000 smallholders with a 30% income increase is ambitious and specific."
@@ -4223,14 +4223,12 @@ export class ConversationService {
      * Where they asked us something, the answer to it is a whole turn, because our question is still open, and it never closes the check-in.
      */
     if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '') && !((heard ? (heard as TheOneTurn).asksNothing : theyAskedUs) && aiTurn.content?.trim())) {
-      const theCloseWasRefused = signalled && !close.ready;
-      const itMayEnd = !oneCall && theyWereAskedForMore && !theCloseWasRefused;
-      const whatIsLeft = hadCloseMarker || this.closesInOtherWords(reply, message) ? '' : aiTurn.content ?? '';
+      const itMayEnd = theyWereAskedForMore && !theyAreLeaving;
       const second = await askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: itMayEnd }));
       /* The question the list would say was put is not the one they read. */
       if (heard) heard = { ...(heard as TheOneTurn), put: [] };
       /* Still no goodbye in a turn the product did not close. */
-      if (theCloseWasRefused && hasAGoodbye(second.text)) second.text = withoutTheGoodbye(second.text);
+      if (!itMayEnd && hasAGoodbye(second.text)) second.text = withoutTheGoodbye(second.text);
       if (aTurnTheyCanAnswer(second.text)) {
         this.logger.warn(`Check-in ${checkIn.id}: the turn had nothing to answer${whyTheGuardsCut.length ? ` after ${whyTheGuardsCut.length} cut(s)` : ''}; the model was asked once more and asked something.`);
         aiTurn = changed({ content: second.text, askedFor: stampWhatItAskedFor(second.text), askedTheRole: second.askedTheRole });
@@ -4238,8 +4236,9 @@ export class ConversationService {
         this.logger.warn(`Check-in ${checkIn.id}: the turn had nothing to answer and the model's second try asked nothing either; ${itMayEnd ? 'they were asked for anything else, so it closes' : 'they are asked whether there is anything else'}.`);
         const itsOwnWords = second.text.trim() || reply.trim();
         sessionComplete = itMayEnd && !!itsOwnWords;
-        /* The answer to what they asked us, where the first try held none. */
-        const open = itStaysOpen(whatIsLeft || (theyAskedUs ? second.text : ''));
+        /* What was said stands, from the first try that did not close: words that close are sent while it is open only where the question may not be. */
+        const said = [hadCloseMarker ? '' : aiTurn.content ?? '', second.closes ? '' : second.text, ...(askedForMoreEnough ? [second.text, aiTurn.content ?? ''] : [])].find((t) => t.trim()) ?? '';
+        const open = itStaysOpen(said, askedForMoreEnough);
         aiTurn = changed({ content: sessionComplete ? itsOwnWords : open.reply, askedTheRole: false });
         if (heard) heard = { ...(heard as TheOneTurn), put: open.put };
       }
@@ -4555,19 +4554,6 @@ export class ConversationService {
       }
     }
     return { ready: true };
-  }
-
-  /**
-   * WHAT COUNTS AS THE MODEL CLOSING.
-   *
-   * The [[SESSION_COMPLETE]] marker, checked by the caller. This is the only other way: the person
-   * has just said they are finished and the reply asks them nothing. Nine hard-coded phrases used
-   * to sit here ("here is what is now in your record", "your account is now on record"). A reply
-   * that closed in other words left the session open, and a mid-session reply that happened to say
-   * "now in your record" and "next step" closed it. Both went with the list.
-   */
-  private closesInOtherWords(reply: string, lastPersonTurn: string): boolean {
-    return (!/\?/.test(reply) && askedToFinish([lastPersonTurn])) || saysGoodbye(reply);
   }
 
   /**
@@ -7216,17 +7202,17 @@ ${told}` : '';
       /* What has been learned so far, counted from the person's own words, and the closing once all nine are. */
       const read = await this.whatTheBaselineHasLearnedSoFar(checkIn.id, turnsThisSession);
       const learned = read?.learned ?? null;
-      const closes = !!learned && everythingIsLearned(learned);
+      const nothingLeft = !!learned && everythingIsLearned(learned);
       /* "Finish" closes it as it closes any other check-in, at any point. */
       const finishes = askedToFinish([latestMessage]);
-      /* What they just said comes first, unless it is the close. */
-      const followUp = closes || finishes ? null : read?.followUp ?? null;
+      /* What they just said comes first, unless it is the last question. */
+      const followUp = nothingLeft || finishes ? null : read?.followUp ?? null;
       if (followUp) { this.logger.log(`Check-in ${checkIn.id}: they just named ${followUp.kind === 'duty' ? 'a duty' : `a ${followUp.kind}`} (${followUp.about}); it is asked about first.`); this.followedUp(checkIn.id, followUp.about); }
       return {
         text: baseline.text,
         block: [aboutIt, learned ? whatTheBaselineHasLearned(learned, followUp) : (followUp ? whatTheyJustSaidComesFirst(followUp) : '')].filter(Boolean).join('\n\n'),
-        last: closes ? THE_BASELINE_CLOSING_REMINDER : finishes ? THE_BASELINE_FINISH_REMINDER : followUp ? THE_BASELINE_FOLLOW_UP_REMINDER : baseline.last,
-        promptVersionId: baseline.promptVersionId, agreed: null as any, isTheBaseline: true, closing: closes || finishes,
+        last: finishes ? THE_BASELINE_FINISH_REMINDER : nothingLeft ? THE_BASELINE_CLOSING_REMINDER : followUp ? THE_BASELINE_FOLLOW_UP_REMINDER : baseline.last,
+        promptVersionId: baseline.promptVersionId, agreed: null as any, isTheBaseline: true, closing: finishes,
       };
     }
     const lastCheckIn = await this.prisma.checkIn.findFirst({

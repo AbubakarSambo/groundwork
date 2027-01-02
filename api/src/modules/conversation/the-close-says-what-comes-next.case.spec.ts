@@ -56,8 +56,8 @@ describe('the close, as a person reads it', () => {
 
   it('is put on the turn that closed, after it is known to be closed', () => {
     const src = readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    // Changed 26 October 2026 (Hafsah: item 4): sessionComplete is a let now, since past seven answers the product closes too.
-    const decided = src.indexOf("let sessionComplete = close.ready && (theyAreLeaving || !stillAsking(aiTurn.content ?? ''));");
+    // Changed 26 October 2026 (Hafsah: item 4): sessionComplete is a let now, since past seven answers the product closes too. 2 January 2027: only their word makes a close ready.
+    const decided = src.indexOf("let sessionComplete = close.ready;");
     // Changed 16 November 2026 (fix plan group 2): the close also takes which close it is (already asked, or the read still to come).
     const closed = src.indexOf("const closed = endingOnTheClose(aiTurn.content ?? '', how.door ?? 'web', await this.usesSimplerWords(checkIn.groundId), theCloseIs);");
     expect(decided).toBeGreaterThan(0);

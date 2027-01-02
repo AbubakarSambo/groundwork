@@ -91,10 +91,10 @@ describe('a person saying they are done closes the check-in, whatever the model 
   it('the product closes on their word at any point, not only when the model stops asking', () => {
     const src = withoutComments(readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8'));
     /* Changed 3 November 2026: no count of answers before their word is honoured, and no close on a count of Groundwork's own. */
-    expect(src).toContain('(heard as TheOneTurn).ends && !answeringAnOffer : !theyAskedUs && !answeringAnOffer && askedToFinish([message]);');
-    expect(src).toContain('(hadCloseMarker || theyAreLeaving || this.closesInOtherWords(reply, message))');
+    expect(src).toContain('(heard as TheOneTurn).ends && !answeringAnOffer : !theyAskedUs && !answeringAnOffer && theySaidTheyAreDone;');
+    /* Changed 2 January 2027: and only on their word. The model's own mark no longer closes one; proved through sendMessage in a-turn-that-neither-asks-nor-closes-is-never-sent.spec.ts. */
     expect(src).not.toMatch(/timeToClose|leavingEarly\b/);
-    expect(src).toContain("let sessionComplete = close.ready && (theyAreLeaving || !stillAsking(aiTurn.content ?? ''));");
+    expect(src).toContain("let sessionComplete = close.ready;");
   });
 });
 

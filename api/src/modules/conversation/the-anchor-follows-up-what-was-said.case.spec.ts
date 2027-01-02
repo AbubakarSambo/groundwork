@@ -240,7 +240,19 @@ describe('"finish" closes an anchor check-in as it closes any other (final check
     expect(out.reply).toBe(NOTHING_KEPT_YET_COME_BACK);
     expect(out.sessionComplete).toBe(false);
   });
-  it('the closing reminder for nine learned is untouched', () => {
-    expect(THE_BASELINE_CLOSING_REMINDER).toContain('all nine things are learned');
+  /* Changed 2 January 2027: with all nine learned the turn was told to close, on somebody who had not said they were done. */
+  it('all nine learned does not end it: the model is told to ask whether there is more, and it stays open until they say they are done', async () => {
+    const learned = Object.fromEntries(THE_NINE.map((n) => [n.key, true]));
+    const ASKS = 'Thank you. The others on the team are being asked as well. Is there more you want to say?';
+    for (const [answer, done] of [['The yard manager decides which van goes first.', false], ['That is all from me.', true]] as const) {
+      const w = worldReading({ turns: [...FIVE, { role: 'PERSON', content: answer }], answer }, { learned });
+      const seen: string[] = [];
+      (w.service as any).anthropic.respond = jest.fn(async (system: string) => { seen.push(system); return ASKS; });
+      const out: any = await w.service.sendMessage('ci2', 'user-1', answer);
+      expect(seen[0].endsWith(done ? THE_BASELINE_FINISH_REMINDER : THE_BASELINE_CLOSING_REMINDER)).toBe(true);
+      expect(out.sessionComplete).toBe(done);
+      if (!done) expect(out.reply).toBe(ASKS);
+    }
+    expect(THE_BASELINE_CLOSING_REMINDER).toContain('whether there is anything more they want to say');
   });
 });

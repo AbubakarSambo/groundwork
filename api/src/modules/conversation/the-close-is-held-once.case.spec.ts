@@ -123,7 +123,7 @@ describe('the bar, since 20 September 2026', () => {
   const service = strip(readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8'));
   /* Changed 3 November 2026 (Hafsah: no forced close): the close is no longer held for a concrete thing, on any session, one-time or not. */
   it('holds no close for a date, a number or a document, on any session', () => {
-    const mayClose = service.slice(service.indexOf('private async mayClose('), service.indexOf('private closesInOtherWords('));
+    const mayClose = service.slice(service.indexOf('private async mayClose('), service.indexOf('async *sendMessageStream('));
     expect(mayClose).not.toMatch(/whatIsConcreteIn\(|THE_ONE_CONCRETE_THING|NO_DECISION_YET|closeReadiness/);
     expect(service).not.toContain('return { ready: false, ask: THE_ONE_CONCRETE_THING };');
   });
@@ -158,12 +158,12 @@ describe('the thing the session was for is one plain question, and never a held 
   });
 });
 
-describe('a goodbye without the marker, and a thank-you', () => {
-  const { saysGoodbye, isAnAcknowledgement } = require('./the-close-is-held-once');
-  it('the farewell is the close signal', () => {
-    expect(saysGoodbye('Your report is ready now, and nothing in it needs acting on today. Speak soon.')).toBe(true);
-    expect(saysGoodbye('What connects those two things?')).toBe(false);
-    expect(saysGoodbye('Your report is ready once you answer this. What is the number?')).toBe(false);
+describe('a goodbye, and a thank-you', () => {
+  const { hasAGoodbye, isAnAcknowledgement } = require('./the-close-is-held-once');
+  /* Changed 2 January 2027: a farewell the model writes no longer closes the check-in. It is known for one only so that it comes off a turn that is not the last. */
+  it('a farewell is known for one', () => {
+    expect(hasAGoodbye('Your report is ready now, and nothing in it needs acting on today. Speak soon.')).toBe(true);
+    expect(hasAGoodbye('What connects those two things?')).toBe(false);
   });
   it('"Ok, thank you." is an acknowledgement', () => {
     for (const t of ['Ok, thank you.', 'Understood.', 'Thanks!', 'Yes. Thank you.', 'Alright, noted.']) expect(isAnAcknowledgement(t)).toBe(true);
