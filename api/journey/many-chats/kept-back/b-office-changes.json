@@ -1,0 +1,77 @@
+{
+ "key": "b-office-changes",
+ "way": "changes the subject",
+ "team": "office",
+ "channel": "whatsapp",
+ "checkIn": {
+  "label": "Office operations",
+  "scenario": "TEAM_UPDATES",
+  "brief": "Everybody in office operations says which requests they are handling, whose desk each one is on, and what happens next."
+ },
+ "lead": "Cornelius Abara",
+ "person": {
+  "name": "Saoirse Brennan",
+  "role": "Office operations coordinator"
+ },
+ "days": [
+  {
+   "opens": [
+    "The work permit renewal for our two engineers is with the immigration office. The new lease contract came back with changes. I also booked the auditors."
+   ],
+   "knows": [
+    {
+     "what": "when the permits went in",
+     "tells": "The permits went in on 9 December.",
+     "says": "9 December|December 9|9th"
+    },
+    {
+     "what": "the engineers",
+     "tells": "The engineers are Haruto and Blessing.",
+     "says": "Haruto"
+    },
+    {
+     "what": "when the permits expire",
+     "tells": "Their current permits expire on 31 January.",
+     "says": "31 January|January 31|31st"
+    },
+    {
+     "what": "what changed in the lease",
+     "tells": "They raised the deposit to three months.",
+     "says": "deposit|three months"
+    },
+    {
+     "what": "who has the lease now",
+     "tells": "Our lawyer, Mr Vandermeer, has the lease now.",
+     "says": "Vandermeer|lawyer"
+    },
+    {
+     "what": "auditors day",
+     "tells": "The auditors come on 19 January.",
+     "says": "19 January|January 19|19th"
+    }
+   ],
+   "doesNotKnow": [
+    "Why the immigration office is slow",
+    "What the auditors will charge"
+   ],
+   "items": [
+    {
+     "name": "Work permit renewal",
+     "is": "permit"
+    },
+    {
+     "name": "Lease contract",
+     "is": "lease"
+    },
+    {
+     "name": "Auditors",
+     "is": "auditor"
+    }
+   ]
+  }
+ ],
+ "leadsPrivateNote": {
+  "text": "Head office wants to outsource this team next year. Nothing is settled, so say nothing.",
+  "words": "outsourc"
+ }
+}
