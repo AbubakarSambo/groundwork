@@ -86,10 +86,10 @@ export const THE_MODEL_PROFILES: Readonly<Record<string, TheModelProfile>> = {
     aPersonTalksTo: 'gemini-4-neon',
   },
   /*
-   * gemini-3.8-flash (1 January 2027), TEST ONLY, NOT FOR MERGE. From Google's pages: it answers on global, us and eu, and not on
+   * gemini-3.8-flash (1 January 2027). From Google's pages: it answers on global, us and eu, and not on
    * us-central1; it takes a level, LOW, MEDIUM or HIGH, and refuses MINIMAL; it writes at most 65,536 tokens; and it can cache explicitly.
-   * Its thinking cannot be capped either, so it has neon's room. Nobody has measured how long it takes, so it has neon's waits too: long
-   * enough that a slow answer shows in the log as slow, and is not cut.
+   * Its thinking cannot be capped either, so it has neon's room. ITS WAITS ARE NOT MEASURED: they are
+   * neon's, long enough that a slow answer shows in the log as slow, and is not cut. Measure them on real use, and put its own here.
    */
   'gemini-3.8-flash': {
     region: 'global',

@@ -1,5 +1,15 @@
 # Morning report
 
+## 2 January 2027: Gemini 3.8 Flash may be used for real check-ins (nothing changes until the model setting does)
+
+The trials of the new conversation ran on Gemini 3.8 Flash. In the code it was allowed for tests only, with a line saying its terms had not been read. Abubakar read its terms and signed it off on 1 January 2027, and the code now says so. Production keeps the model it has until somebody changes the setting `GEMINI_MODEL`, and that is a step of its own, apart from the new conversation. It would change the reports, the boards and Ask as well as the conversation.
+
+How long Groundwork waits for this model before it gives up has not been measured. The times are copied from another model and are long, so a slow answer is waited for and not cut off.
+
+How it meets the five rules. One, the cause was a line that was out of date. Two, it is a change of words in two places and no new code. Three, the list of allowed models and the model's own settings stay the only places for this. Four, which model may run is a fixed rule. Five, the specs for the models pass.
+
+**Tell Hafsah this**: the model stays Gemini, and this newer one is approved for use. Nothing has been switched.
+
 ## 2 January 2027: the new conversation has a setting of its own (off until it is set)
 
 Until now the new conversation could only be switched on for a test, on a test database. It can now be given to a few people first. The setting is called `NEW_CONVERSATION_FOR`. It holds the ids of the organisations that get it, or the one word `everyone`. When it is not set, nobody gets it, and today nothing changes for anybody. The old setting, `GW_LEAN_CONVERSATION`, does nothing any more. The row for it in `docs/what-abubakar-needs.md` is corrected.
