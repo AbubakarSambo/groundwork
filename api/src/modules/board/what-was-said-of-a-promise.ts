@@ -25,7 +25,7 @@ For each promise, give the id of the latest line, said after the promise, that s
 - "I will call each supplier after the price review, the bakery first" and, later, "The bakery will hold its price until March" is that promise: the call to the bakery happened, and this is what came of it.
 - "I will draft the reply and file it by Friday" and, later, "The reply was filed today" is that promise.
 - Read the promise as what it is in full, never by its words alone: "I'll send it on Friday", which is sending the signed lease to the landlord, is not answered by a line about an invoice.
-- Read a line with the question it answered: "The page opens in two seconds now", answering "Did you get to load one month at a time?", is that promise, done, and this is what came of it.
+- Read a line with the question it answered: "It prints on both sides now", answering "Did you get the printer set up for double-sided?", is that promise, done, and this is what came of it.
 - A line about something else, or one that only makes the promise again, or a new promise, is not. "It should be filed this week" says it has not happened yet only if it is about the same thing.
 - Where no line says anything about where it stands, leave the promise out. An empty answer is correct.
 
