@@ -1,5 +1,15 @@
 # Morning report
 
+## 2 January 2027: what the lead expects of somebody is said back to the lead only (this changes the live conversation)
+
+When a person named a colleague in their check-in, Groundwork was given what is expected of that colleague, and whether the colleague had been told. It was meant for the lead, who wrote it. But it was given to whoever was typing. So a person who wrote "Rita is working on the pricing" could have read what the lead expects of Rita, even where the lead had said that Rita does not know yet. Now only the person who runs the check-in is given it, and only what was written as theirs. What Rita promised for herself is no longer called something the lead expects of her.
+
+The live database has four goals that a lead wrote for somebody, and none of them is marked as not told. I did not look at any conversation, so I cannot say whether anybody ever read one.
+
+How it meets the five rules. One, the cause was a read that did not ask who was reading, although its own description said it did. Two, no check was added after it: the read itself asks for less. Three, who wrote a goal is read from the goal. Four, who may read something is a fixed rule. Five, new tests read it as the lead and as a colleague.
+
+**Tell Hafsah this**: this makes the product do what was already decided, and does not change a privacy rule.
+
 ## 2 January 2027: Gemini 3.8 Flash may be used for real check-ins (nothing changes until the model setting does)
 
 The trials of the new conversation ran on Gemini 3.8 Flash. In the code it was allowed for tests only, with a line saying its terms had not been read. Abubakar read its terms and signed it off on 1 January 2027, and the code now says so. Production keeps the model it has until somebody changes the setting `GEMINI_MODEL`, and that is a step of its own, apart from the new conversation. It would change the reports, the boards and Ask as well as the conversation.

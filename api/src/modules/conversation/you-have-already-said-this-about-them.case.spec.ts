@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import { whatIsAlreadyOnThem, theyNamed } from './you-have-already-said-this-about-them';
+import { aCheckIn } from './__fixtures__/a-check-in-with-a-stand-in-model';
 
 /**
  * THE LEAD NAMES RITA AGAIN AND THE PRODUCT ASKS AS THOUGH RITA HAS NEVER COME UP.
@@ -80,5 +81,26 @@ describe('and it reaches the conversation, reading only what this person set', (
   it('and never stops somebody getting a reply', () => {
     const fn = src.slice(src.indexOf('private async whatIsAlreadyOnSomebodyTheyNamed'));
     expect(fn).toMatch(/catch \(err: any\)/);
+  });
+});
+
+/* 2 January 2027: every expectation on the check-in was read, whoever was asking, so a colleague who named Rita was handed the lead's. */
+describe('what is on Rita is said back only to whoever put it there', () => {
+  const ROWS = [
+    { text: 'Close the pricing by the 15th', awareness: 'NOT_TOLD', authoredBy: 'lead' },
+    { text: 'I will call the bank', awareness: null, authoredBy: 'self' },
+  ].map((r) => ({ ...r, participant: { nameGiven: null, user: { firstName: 'Rita', lastName: 'Okafor' } } }));
+  const told = async (userId: string, rows = ROWS) => {
+    const s: any = aCheckIn(['']).service;
+    const LEAD = 'the-lead';
+    s.prisma.personObjective = { findMany: jest.fn(async ({ where }: any) => rows.filter((r) => (!where.authoredBy || where.authoredBy.in.includes(r.authoredBy)) && (!where.ground || where.ground.initiatorId === LEAD))) };
+    return s.whatIsAlreadyOnSomebodyTheyNamed({ id: 'ci1', groundId: 'g1', participantId: 'p1', participant: { userId } }, 'Rita is working on the pricing with me.');
+  };
+  it('the lead reads what the lead said, and a colleague reads none of it', async () => {
+    expect(await told('the-lead')).toContain('Close the pricing by the 15th');
+    expect(await told('a-colleague')).toBe('');
+  });
+  it('and what Rita promised herself is never said to be what the lead expects of her', async () => {
+    expect(await told('the-lead', ROWS.slice(1))).toBe('');
   });
 });

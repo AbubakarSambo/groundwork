@@ -333,6 +333,7 @@ import {
 import { whatIsWorthSaying } from './what-the-room-already-knows';
 import { whereThatLeavesThem, theySaidANumber } from './where-that-leaves-them';
 import { whatIsAlreadyOnThem } from './you-have-already-said-this-about-them';
+import { AUTHORED_AT_SETUP } from '../grounds/what-setup-agreed';
 import { oneThingBack } from './one-thing-back-not-three';
 import { whatFiredThisTurn, oneLine } from './which-blocks-actually-fire';
 import { isAVerdictAboutSomebodyElse, HERS_TO_DRAW } from './a-verdict-is-not-a-question';
@@ -7445,17 +7446,18 @@ ${told}` : '';
   /**
    * What this person has already put on somebody they just named again.
    *
-   * Only expectations THIS person set, so nothing another party wrote is read, and only on a ground
-   * where the named person is a participant. Best effort: a give-back never blocks a reply.
+   * Only expectations THIS person set, so nothing another party wrote is read: for whoever runs the check-in, what was written as theirs, and for
+   * anybody else, nothing (2 January 2027: this was said here and not done, so a colleague who named Rita was handed what the lead expects of
+   * Rita, and that Rita had not been told). Best effort: a give-back never blocks a reply.
    */
   private async whatIsAlreadyOnSomebodyTheyNamed(
-    checkIn: { id: string; groundId: string; participantId: string },
+    checkIn: { id: string; groundId: string; participantId: string; participant?: { userId?: string | null } | null },
     latestMessage: string,
   ): Promise<string> {
     try {
       if (!latestMessage.trim()) return '';
       const rows = await this.prisma.personObjective.findMany({
-        where: { groundId: checkIn.groundId, participantId: { not: checkIn.participantId } },
+        where: { groundId: checkIn.groundId, participantId: { not: checkIn.participantId }, authoredBy: { in: ['lead', AUTHORED_AT_SETUP] }, ground: { initiatorId: checkIn.participant?.userId ?? '' } },
         select: {
           text: true,
           awareness: true,
