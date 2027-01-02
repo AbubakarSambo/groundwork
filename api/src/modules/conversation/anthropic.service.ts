@@ -682,7 +682,7 @@ export class AnthropicService implements OnApplicationBootstrap {
    * above `temperature` in extract() for why this is opt-in, not a change to what anybody already
    * gets). Every existing caller passes nothing and keeps the model's own default behaviour.
    */
-  async respond(systemPrompt: string, history: ChatTurn[], options: { temperature?: number; seed?: number } = {}): Promise<string> {
+  async respond(systemPrompt: string, history: ChatTurn[], options: { /** The new conversation's own (THE_ONE_CALL_RUNS_ON), as in extract(). */ model?: string; temperature?: number; seed?: number } = {}): Promise<string> {
     systemPrompt = withOneVoice(systemPrompt);
     if (this.standIn) return theStandInReply(history);
     const contents = history.map((t) => ({
@@ -692,26 +692,29 @@ export class AnthropicService implements OnApplicationBootstrap {
 
     let res: Awaited<ReturnType<typeof this.client.models.generateContent>>;
     const startedAt = Date.now();
-    const cached = this.fixedInstructions.for(systemPrompt);
+    const theModel = options.model ?? this.conversationModel;
+    const profile = options.model ? theModelProfile(options.model) : this.talking;
+    /* The cache is the usual model's, in its region: no other model can be given it. */
+    const cached = options.model ? null : this.fixedInstructions.for(systemPrompt);
     /* A 429 under load is "not this second", not an outage - see tryAgainIfItIsJustBusy. The
        deadline sits inside the retry, so each try is its own request with its own clock; a try
        that ran out of its whole time is not asked again (worthWaitingOut). */
     try {
       res = await this.lanes.aPersonWaits(() => tryAgainIfItIsJustBusy(
         (stop = new AbortController()) => withADeadline(
-          this.client.models.generateContent({
-            model: this.conversationModel,
+          this.clientIn(profile.region).models.generateContent({
+            model: theModel,
             ...this.withTheFixedInstructions(systemPrompt, contents, cached),
             config: {
               abortSignal: stop.signal,
               ...this.theSystemOrTheCache(systemPrompt, cached),
-              maxOutputTokens: this.talking.room.aTurn,
-              thinkingConfig: thinkingFor(this.conversationModel, this.talking.thinksOnATurn),
+              maxOutputTokens: profile.room.aTurn,
+              thinkingConfig: thinkingFor(theModel, profile.thinksOnATurn),
               ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
               ...(options.seed !== undefined ? { seed: options.seed } : {}),
             },
           }),
-          this.talking.waits.aTurn,
+          profile.waits.aTurn,
           'Gemini respond() timed out',
           stop,
         ),
@@ -852,7 +855,7 @@ export class AnthropicService implements OnApplicationBootstrap {
     /** `theRecord`: the read that puts what somebody said on the record; `aPersonWaits`: a read a reply waits for (the brief's subjects and
         frame: Grace's first answer waited 21 minutes behind pattern reads for one, D-01-R25-02). Neither ever queues.
         `nothingWaitsForIt`: a read no page, reply or report waits for (the patterns): let in after the rest of the background work. */
-    /** `model`: the one call's own (THE_ONE_CALL_RUNS_ON), with its region, room and waits. Nothing else names one. */
+    /** `model`: the new conversation's own (THE_ONE_CALL_RUNS_ON), with its region, room and waits. Nothing else names one. */
     options: { model?: string; thinkingBudget?: number; fast?: boolean; patient?: boolean; long?: boolean; temperature?: number; seed?: number; anAnswer?: boolean; theRecord?: boolean; aPersonWaits?: boolean; nothingWaitsForIt?: boolean; notWorthALongWait?: boolean } = {},
   ): Promise<T | null> {
     /* The stand-in finds nothing, as a model that found nothing would. */

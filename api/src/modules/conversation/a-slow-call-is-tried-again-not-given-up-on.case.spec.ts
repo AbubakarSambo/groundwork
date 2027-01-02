@@ -101,6 +101,7 @@ describe('a call cut off at its deadline is stopped', () => {
     s.noteSuccess = () => {}; s.noteFailure = () => {};
     s.conversationModel = 'gemini-4-neon';
     s.talking = { ...THE_MODEL_PROFILES['gemini-4-neon'], waits: { ...THE_MODEL_PROFILES['gemini-4-neon'].waits, aTurn: 20 } };
+    s.reports = s.talking;
     s.fixedInstructions = { for: () => null };
     s.client = { models: { generateContent: ({ config }: any) => {
       signals.push(config.abortSignal);
@@ -119,6 +120,7 @@ describe('a call cut off at its deadline is stopped', () => {
     s.noteSuccess = () => {}; s.noteFailure = () => {};
     s.conversationModel = 'gemini-4-neon';
     s.talking = { ...THE_MODEL_PROFILES['gemini-4-neon'], waits: { ...THE_MODEL_PROFILES['gemini-4-neon'].waits, aTurn: 20 } };
+    s.reports = s.talking;
     s.fixedInstructions = { for: () => null };
     let tries = 0;
     s.client = { models: { generateContent: () => {

@@ -41,9 +41,9 @@ describe('the model profile', () => {
     expect(neon.room.aReading).toBeGreaterThanOrEqual(32_768);
   });
 
-  it('gemini-3.8-flash: the global region, the lowest level whatever budget a call names, and a person talks to it too', () => {
+  it('gemini-3.8-flash: the United States, the lowest level whatever budget a call names, and a person talks to it too', () => {
     const flash = theModelProfile('gemini-3.8-flash');
-    expect(flash).toMatchObject({ region: 'global', thinking: 'level', aPersonTalksTo: 'gemini-3.8-flash' });
+    expect(flash).toMatchObject({ region: 'us', thinking: 'level', aPersonTalksTo: 'gemini-3.8-flash' });
     for (const budget of [0, 512, 2048]) expect(thinkingFor('gemini-3.8-flash', budget)).toEqual({ thinkingLevel: 'LOW' });
     expect(aService('gemini-3.8-flash').modelsInUse()).toEqual({ conversation: 'gemini-3.8-flash', reports: 'gemini-3.8-flash' });
   });
@@ -68,7 +68,7 @@ describe('the model profile', () => {
   });
 
   describe('the one call names its own model, and nothing else moves with it', () => {
-    const answers = (client: any) => { client.models.generateContent = jest.fn(async () => ({ candidates: [{ content: { parts: [{ functionCall: { name: 't', args: { a: 1 } } }] } }], text: 'ok' })); return client.models.generateContent as jest.Mock; };
+    const answers = (client: any) => { client.models.generateContent = jest.fn(async () => ({ candidates: [{ content: { parts: [{ text: 'ok' }, { functionCall: { name: 't', args: { a: 1 } } }] } }], text: 'ok' })); return client.models.generateContent as jest.Mock; };
     const tool = { name: 't', description: '', input_schema: { type: 'object', properties: {} } };
     const before = process.env.NEW_CONVERSATION_FOR;
     afterEach(() => { if (before === undefined) delete process.env.NEW_CONVERSATION_FOR; else process.env.NEW_CONVERSATION_FOR = before; });
@@ -77,20 +77,22 @@ describe('the model profile', () => {
       (GoogleGenAI as unknown as jest.Mock).mockClear();
       const s: any = aService('gemini-2.5-pro');
       const here = answers(s.client);
-      const there = answers(s.clientIn('global'));
+      const there = answers(s.clientIn('us'));
       await s.extract('S', [], tool, { model: THE_ONE_CALL_RUNS_ON, aPersonWaits: true, anAnswer: true, thinkingBudget: 512 });
+      await s.respond('S', [], { model: THE_ONE_CALL_RUNS_ON });
+      await s.respond('S', []);
       await s.extract('S', [], tool, { fast: true });
       await s.extract('S', [], tool, { theRecord: true });
-      expect(there.mock.calls.map(([c]) => [c.model, c.config.maxOutputTokens, c.config.thinkingConfig])).toEqual([['gemini-3.8-flash', theModelProfile('gemini-3.8-flash').room.aRead, { thinkingLevel: 'LOW' }]]);
-      expect(here.mock.calls.map(([c]) => c.model)).toEqual(['gemini-2.5-flash', 'gemini-2.5-pro']);
-      expect((GoogleGenAI as unknown as jest.Mock).mock.calls.map(([c]) => c.location)).toEqual(['us-central1', 'global']);
+      expect(there.mock.calls.map(([c]) => [c.model, c.config.maxOutputTokens, c.config.thinkingConfig])).toEqual([['gemini-3.8-flash', theModelProfile('gemini-3.8-flash').room.aRead, { thinkingLevel: 'LOW' }], ['gemini-3.8-flash', theModelProfile('gemini-3.8-flash').room.aTurn, { thinkingLevel: 'LOW' }]]);
+      expect(here.mock.calls.map(([c]) => c.model)).toEqual(['gemini-2.5-flash', 'gemini-2.5-flash', 'gemini-2.5-pro']);
+      expect((GoogleGenAI as unknown as jest.Mock).mock.calls.map(([c]) => c.location)).toEqual(['us-central1', 'us']);
     });
 
     it('is a model whose terms are read, and is on the health page and in its probe only where somebody has the one call', async () => {
       expect(MODELS_WE_HAVE_TERMS_FOR).toContain(THE_ONE_CALL_RUNS_ON);
       const s: any = aService('gemini-2.5-pro');
       const here = answers(s.client);
-      const there = answers(s.clientIn('global'));
+      const there = answers(s.clientIn('us'));
       delete process.env.NEW_CONVERSATION_FOR;
       await s.healthCheck();
       expect([here.mock.calls.length, there.mock.calls.length]).toEqual([1, 0]);

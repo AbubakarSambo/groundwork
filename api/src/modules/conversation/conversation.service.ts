@@ -92,6 +92,7 @@ import { movedTheirTargetToWhereTheyAre, A_STANDING_IS_NOT_A_TARGET } from './wh
 import { theNewConversationIsFor, theNewConversationIsForSomebody, aSecondTryTheLeanVersionKeeps, THE_LEAN_CORE, today } from './the-lean-conversation';
 import { KEPT_FOR_MS, ReadingsStartedAhead } from '../assistant/a-reading-started-ahead';
 import { theOneTurn, toSettleWithThem, whatTheLeadWantsFoundOut, whatTheyCouldNotSayBefore, withTheList, itStaysOpen, type TheOneTurn } from './one-call-hears-the-check-in';
+import { THE_ONE_CALL_RUNS_ON } from './the-model-profile';
 import { whatToDoAboutTheirDeadline, theDateItHadToSay, didNotSayTheDate, SAY_THE_DATE, theQuestionTheProductAsks, repeatsTheInstruction } from './a-period-is-not-a-day';
 import { theNumbersDoNotMeet, askWhichItIs, theNumbersIn } from './the-numbers-do-not-meet';
 import { thePeriodTheyNamed } from './when-words-mean-a-date';
@@ -1364,7 +1365,7 @@ export class ConversationService {
    * that a plain one, so the line never stands alone.
    */
   private async theFirstQuestionAfter(checkIn: any, line: string, instructions: string, recordsQuestion: string | null = null): Promise<string> {
-    const raw = await this.anthropic.respond(`${instructions}\n\n${writeOnlyTheQuestion(line, recordsQuestion)}`, [
+    const raw = await this.inItsOwnVoice(checkIn.id, `${instructions}\n\n${writeOnlyTheQuestion(line, recordsQuestion)}`, [
       { role: 'user', content: '<<BEGIN_CHECK_IN>> The person has just arrived, and their opening line is already written. Write only the first question.' },
     ]).catch(() => '');
     const saved = await this.theTurnAsItIsSaved(checkIn, forHumans(raw).replace(line, '').trim()).catch(() => '');
@@ -1456,7 +1457,7 @@ export class ConversationService {
    * saved the way it will be, or '' where it asks nothing, so the open writes it then as it always has.
    */
   private async theFirstOpeningWritten(checkIn: any, instructions: string): Promise<string> {
-    const raw = await this.anthropic.respond(instructions, [{ role: 'user', content: THE_PERSON_HAS_ARRIVED }]).catch(() => '');
+    const raw = await this.inItsOwnVoice(checkIn.id, instructions, [{ role: 'user', content: THE_PERSON_HAS_ARRIVED }]).catch(() => '');
     if (!raw.trim()) return '';
     const held = await this.theOpenerIsHeldToTheSameBar(checkIn.id, instructions, THE_PERSON_HAS_ARRIVED, forHumans(this.withTheLeadsQuestionsWhereMarked(checkIn.id, raw)), await this.theOneCallHearsIt(checkIn));
     const saved = await this.theTurnAsItIsSaved(checkIn, withoutAnAnswerToItsOwnQuestion(held)).catch(() => '');
@@ -1790,7 +1791,7 @@ export class ConversationService {
       ? theOpeningAsRead(freshLine, await this.theFirstQuestionAfter(checkIn as any, freshLine, openerSystem, freshAsks))
       : startsSomething && notTheLead && firstSession && theRosterIsSilent && correctingSession == null && !(checkIn as any).isFinal && !theBaselineIsRunning
       ? WHO_ARE_YOU_IN_THIS
-      : this.withTheLeadsQuestionsWhereMarked(checkIn.id, await this.anthropic.respond(openerSystem, [
+      : this.withTheLeadsQuestionsWhereMarked(checkIn.id, await this.inItsOwnVoice(checkIn.id, openerSystem, [
           { role: 'user', content: beginMessage },
         ]));
 
@@ -1856,7 +1857,7 @@ export class ConversationService {
      * Asked the way every turn is asked once more, with the reason for the cut, and saved by the same steps.
      */
     if (!fromRecordText && !alreadyWritten && openerSystem && !aTurnTheyCanAnswer(guarded0)) {
-      const again = forHumans(this.withTheLeadsQuestionsWhereMarked(checkIn.id, await this.anthropic.respond(openerSystem, [
+      const again = forHumans(this.withTheLeadsQuestionsWhereMarked(checkIn.id, await this.inItsOwnVoice(checkIn.id, openerSystem, [
         { role: 'user', content: beginMessage },
         { role: 'assistant', content: theOpening },
         { role: 'user', content: askedOnceMoreBecause(whyCut, { mayClose: false }) },
@@ -2790,6 +2791,16 @@ export class ConversationService {
     return !(aCheckInStartedFromTheAnchor(ground) && (await theAnchorScenarioIsOn(this.prisma)) === true);
   }
 
+  /**
+   * WHATEVER GROUNDWORK SAYS IN A CHECK-IN, on the model that check-in is heard with: the opening, a second try, a reply the one call did not give and
+   * the words that close it. Where the one call hears it they are its model's, so that one person is never answered by two (2 January 2027).
+   * A finished check-in is asked about as it was while it was open: what was understood is said back once it is closed.
+   */
+  private async inItsOwnVoice(checkInId: string, system: string, history: { role: 'user' | 'assistant'; content: string }[]): Promise<string> {
+    const checkIn = theNewConversationIsForSomebody() ? await this.prisma.checkIn.findUnique({ where: { id: checkInId }, select: { groundId: true, isSelfCorrection: true, isClarification: true, isSetup: true } }).catch(() => null) : null;
+    return checkIn && (await this.theOneCallHearsIt(checkIn)) ? this.anthropic.respond(system, history, { model: THE_ONE_CALL_RUNS_ON }) : this.anthropic.respond(system, history);
+  }
+
   /** What the one call is told: the check-in as it stands, and what is about this message alone. */
   private whatTheOneCallReads(composed: string, about: { aboutTheirDeadline: string | null; numbersGap: Parameters<typeof askWhichItIs>[0] | null }): string {
     return [composed, about.aboutTheirDeadline, about.numbersGap ? askWhichItIs(about.numbersGap) : null].filter(Boolean).join('\n\n');
@@ -3163,7 +3174,7 @@ export class ConversationService {
         const system = added ? this.keptForTheLeakCheck(checkIn.id, `${systemNow}\n\n${added}`) : systemNow;
         const turn = oneCall ? await theOneTurn(this.startedAhead.toRead(this.anthropic) as any, { system, history, soFar: (kept?.whatWeHave as unknown as WhatWeHave) ?? null, readBack: !!kept?.closeHeldAt, mayAskAgain: !!aboutTheirDeadline }) : null;
         if (turn) heard = turn;
-        return turn?.raw ?? this.anthropic.respond(system, history);
+        return turn?.raw ?? this.inItsOwnVoice(checkIn.id, system, history);
       };
       /*
        * Another of theirs coming is answered with this one, which is kept above and read with it (in-the-order-they-came.ts). It gives way while it
@@ -4810,7 +4821,7 @@ export class ConversationService {
    * whole prompt of the second opener, and Halima's first check-in opened "what's on your mind today?" (31 December 2026).
    */
   private async aSecondTry(checkInId: string, system: string, instruction: string, history: { role: 'user' | 'assistant'; content: string }[]): Promise<string> {
-    return this.anthropic.respond(this.keptForTheLeakCheck(checkInId, `${system}\n\n${instruction}`), history);
+    return this.inItsOwnVoice(checkInId, this.keptForTheLeakCheck(checkInId, `${system}\n\n${instruction}`), history);
   }
   /* Where the one call hears the check-in there is no second try for style; the five that guard a hard limit stay, and the one for a reply with nothing left to send. See the-lean-conversation.ts. */
   private theOneCallKeeps(instruction: string): boolean {
@@ -7947,7 +7958,7 @@ ${told}` : '';
     const zone = (organizationId ? await theOrganisationsZone(this.prisma as any, organizationId).catch(() => null) : null) ?? undefined;
     const now = new Date();
     const all = [todayForTheModel(now, zone), ...turns.map((t) => `${t.role === TurnRole.PERSON ? 'They' : 'Groundwork'} (${theDay(t.createdAt ?? now, zone)}): ${t.content ?? ''}`), ...(held.length ? [`What the record holds from it:\n${held.map((l) => l.says).join('\n')}`] : [])].join('\n\n');
-    const said = await this.anthropic.respond(THE_WHOLE_SAID_BACK, [{ role: 'user', content: all }]).catch(() => '');
+    const said = await this.inItsOwnVoice(checkInId, THE_WHOLE_SAID_BACK, [{ role: 'user', content: all }]).catch(() => '');
     const whole = aDayIsNamedRight(withoutQuotesTheyDidNotSay(forHumans(said), theirs), now, zone).text.trim();
     return whole ? `${whole}${door === 'web' ? '' : `\n\n${PUT_IT_RIGHT_HERE}`}` : '';
   }

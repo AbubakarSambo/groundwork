@@ -609,6 +609,31 @@ describe('an organisation the setting does not name', () => {
   });
 });
 
+describe('everything Groundwork says in a check-in is said by the model that hears it', () => {
+  afterEach(switchOff);
+  const theirs = async (setting?: string) => {
+    if (setting) process.env.NEW_CONVERSATION_FOR = setting;
+    const h = musa('I do not know.', [null]);
+    const asked: any[][] = [];
+    h.s.anthropic.respond = jest.fn(async (...a: any[]) => { asked.push(a); return 'Since when has Batch 7 been with them?'; });
+    await h.send();
+    await h.s.aSecondTry('ci1', 'S', 'Ask one thing.', []);
+    const it = await h.s.prisma.checkIn.findUnique({ where: { id: 'ci1' } });
+    await h.s.theFirstQuestionAfter(it, 'The permit ends on 12 March.', 'S');
+    await h.s.theFirstOpeningWritten(it, 'S');
+    await h.s.theAccountOfIt('ci1', 'web');
+    return asked;
+  };
+  it('the opening, a second try, a reply the one call did not give, and the words that close it', async () => {
+    const asked = await theirs('org1');
+    expect(asked.length).toBeGreaterThanOrEqual(5);
+    expect(asked.map((a) => a[2]?.model)).toEqual(asked.map(() => 'gemini-3.8-flash'));
+  });
+  it('and nobody else\'s names a model', async () => {
+    for (const setting of [undefined, 'org2']) expect((await theirs(setting)).map((a) => a[2]?.model)).toEqual(expect.not.arrayContaining(['gemini-3.8-flash']));
+  });
+});
+
 describe('with the switch off', () => {
   it('the one call is never made, and the message is noted as before', async () => {
     const h = musa('I do not know.', [turnOf()]);

@@ -88,11 +88,13 @@ export const THE_MODEL_PROFILES: Readonly<Record<string, TheModelProfile>> = {
   /*
    * gemini-3.8-flash (1 January 2027). From Google's pages: it answers on global, us and eu, and not on
    * us-central1; it takes a level, LOW, MEDIUM or HIGH, and refuses MINIMAL; it writes at most 65,536 tokens; and it can cache explicitly.
+   * On "us" what people write is processed in the United States, as on us-central1; "global" promises no place at all (Google's pages on
+   * locations and data residency, read 2 January 2027).
    * Its thinking cannot be capped either, so it has neon's room. ITS WAITS ARE NOT MEASURED: they are
    * neon's, long enough that a slow answer shows in the log as slow, and is not cut. Measure them on real use, and put its own here.
    */
   'gemini-3.8-flash': {
-    region: 'global',
+    region: 'us',
     thinking: 'level',
     thinksOnATurn: 256,
     thinksAtMost: 32768,
@@ -104,7 +106,7 @@ export const THE_MODEL_PROFILES: Readonly<Record<string, TheModelProfile>> = {
 };
 
 /**
- * THE MODEL THE ONE CALL RUNS ON, whatever GEMINI_MODEL names (2 January 2027). The one call was built and measured on it, and the reports, the
+ * THE MODEL THE NEW CONVERSATION SPEAKS WITH, its opening, its replies and its closing words, whatever GEMINI_MODEL names (2 January 2027). It was built and measured on it, and the reports, the
  * patterns, the board and Ask were better on gemini-2.5-pro: on the 24 scenarios the patterns found fell from 55 to 4 on this one. Named here and nowhere
  * else; its region, waits and room are its profile's, as for any model. Only for whom NEW_CONVERSATION_FOR names.
  */
