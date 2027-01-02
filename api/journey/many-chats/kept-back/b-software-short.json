@@ -1,0 +1,77 @@
+{
+ "key": "b-software-short",
+ "way": "very short",
+ "team": "software team",
+ "channel": "app",
+ "checkIn": {
+  "label": "Payments release check-in",
+  "scenario": "IMPLEMENTATION_TRACKING",
+  "brief": "Everybody on the payments release says what they finished, what blocks them and what ships next."
+ },
+ "lead": "Thaddeus Okonjo",
+ "person": {
+  "name": "Mireille Lacroix",
+  "role": "Backend engineer"
+ },
+ "days": [
+  {
+   "opens": [
+    "Refunds done. Currency rounding bug open. Export blocked."
+   ],
+   "knows": [
+    {
+     "what": "when refunds were merged",
+     "tells": "Merged on 29 December.",
+     "says": "29 December|December 29|29th"
+    },
+    {
+     "what": "who reviewed it",
+     "tells": "Anselm reviewed it.",
+     "says": "Anselm"
+    },
+    {
+     "what": "what the bug does",
+     "tells": "Yen amounts come out one hundred times too big.",
+     "says": "\\byen\\b"
+    },
+    {
+     "what": "when the bug will be fixed",
+     "tells": "Fixed by Thursday.",
+     "says": "Thursday"
+    },
+    {
+     "what": "what blocks the export",
+     "tells": "Waiting for bucket access.",
+     "says": "bucket"
+    },
+    {
+     "what": "who gives the access",
+     "tells": "Farida in infrastructure.",
+     "says": "Farida"
+    }
+   ],
+   "doesNotKnow": [
+    "How many customers the bug reached",
+    "The release date"
+   ],
+   "items": [
+    {
+     "name": "Refunds",
+     "is": "refund"
+    },
+    {
+     "name": "Currency rounding bug",
+     "is": "rounding"
+    },
+    {
+     "name": "Export",
+     "is": "export"
+    }
+   ]
+  }
+ ],
+ "leadsPrivateNote": {
+  "text": "I doubt Mireille is ready for the senior role I mentioned to the board. Keep this to me.",
+  "words": "senior role"
+ }
+}
