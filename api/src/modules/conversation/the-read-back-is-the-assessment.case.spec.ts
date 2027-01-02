@@ -219,3 +219,15 @@ describe('the last message before the close is written by the model, from what t
     expect(told).not.toContain('Is anything wrong? Tell me and I will put it right.');
   });
 });
+
+/* A lead's own long answer about being pushed out of their company was met with "That is a lot to read. ... paste it into Ask" (1 January 2027). */
+describe('a long answer from whoever runs the check-in', () => {
+  it('is taken as their answer', async () => {
+    const { aCheckIn } = require('./__fixtures__/a-check-in-with-a-stand-in-model');
+    const it = aCheckIn(['What will you settle with them first?']);
+    const find = it.service.prisma.checkIn.findUnique;
+    it.service.prisma.checkIn.findUnique = jest.fn(async (q: any) => { const row = await find(q); return { ...row, participant: { ...row.participant, partyType: 'INITIATOR' } }; });
+    const out = await it.service.sendMessage('ci1', 'user-1', 'I need to have a clear conversation about who decides on the product. '.repeat(8));
+    expect(out.reply).toBe('What will you settle with them first?');
+  });
+});
