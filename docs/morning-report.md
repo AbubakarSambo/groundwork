@@ -1,5 +1,15 @@
 # Morning report
 
+## 2 January 2027: what the lead expects of somebody is said back to the lead only (this changes the live conversation)
+
+When a person named a colleague in their check-in, Groundwork was given what is expected of that colleague, and whether the colleague had been told. It was meant for the lead, who wrote it. But it was given to whoever was typing. So a person who wrote "Rita is working on the pricing" could have read what the lead expects of Rita, even where the lead had said that Rita does not know yet. Now only the person who runs the check-in is given it, and only what was written as theirs. What Rita promised for herself is no longer called something the lead expects of her.
+
+The live database has four goals that a lead wrote for somebody, and none of them is marked as not told. I did not look at any conversation, so I cannot say whether anybody ever read one.
+
+How it meets the five rules. One, the cause was a read that did not ask who was reading, although its own description said it did. Two, no check was added after it: the read itself asks for less. Three, who wrote a goal is read from the goal. Four, who may read something is a fixed rule. Five, new tests read it as the lead and as a colleague.
+
+**Tell Hafsah this**: this makes the product do what was already decided, and does not change a privacy rule.
+
 **The year a wait began, and today's date (1 January 2027). Live behaviour.** A lead read "since 17 December 2020" about files an officer had named on 1 January 2027 without a year.
 1. **The cause.** The code kept whatever year the model gave. Ask, and the check on the report's sentences, were also told today's date without its year.
 2. **The fix.** A wait has begun by the day it is spoken of, so where the words give no year, it is now the last such day before they were said. A year somebody says, or a document shows, is kept. One function now tells the check-in, its summary, Ask and that check what day it is, with the year.
