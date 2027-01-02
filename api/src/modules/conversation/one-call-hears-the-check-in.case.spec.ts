@@ -340,6 +340,20 @@ describe('the one rule for the ending', () => {
     } finally { said.mockRestore(); }
   });
 
+  /* "I do not know" to "What else have you been working on?" closed six of 54 check-ins (2 January 2027). */
+  it('"I do not know" to what else he has been working on does not close it: he is asked whether there is anything else first', async () => {
+    const open = { ...nothingYet(), put: [{ item: '', asks: 'other_work' }] };
+    const asked = 'What else have you been working on?';
+    const h = musa('I do not know.', [turnOf({ ends: 'they_had_nothing_to_add', ...closing }), turnOf(anythingElse)], { soFar: open, asked });
+    expect(await h.send()).toMatchObject({ reply: 'Thank you. Is there anything else?', sessionComplete: false });
+    expect(h.row.whatWeHave.put.slice(-1)).toEqual([{ item: '', asks: 'anything_else' }]);
+    const again = musa('I do not know.', [turnOf({ next: { item: '', asks: ['other_work'] }, reply: 'What other work have you had this week?' })], { soFar: open, asked });
+    expect((await again.send()).reply).toBe('What other work have you had this week?');
+    expect(again.ours()).toHaveLength(1);
+    /* Kept under its own mark, so it can never be taken for the one question that may come before an ending. */
+    expect(again.row.whatWeHave.put).toEqual([{ item: '', asks: 'other_work' }, { item: '', asks: 'other_work' }]);
+  });
+
   it('"No" to what was read back to him closes it', async () => {
     const h = musa('No, that is all right', [turnOf({ ends: 'they_had_nothing_to_add', ...closing })], { readBack: true });
     expect((await h.send()).sessionComplete).toBe(true);

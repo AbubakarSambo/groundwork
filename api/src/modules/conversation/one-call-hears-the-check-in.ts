@@ -18,11 +18,11 @@ import type { AField } from './what-a-complete-answer-holds';
 /** What a question can ask about a thing. The model says which its question is, so a question asked before is known by what it asks, not its words. */
 export const WHAT_A_QUESTION_ASKS = [
   'what_it_is', 'where_it_stands', 'who_has_it', 'since_when', 'what_is_in_the_way', 'what_was_tried', 'next_step', 'by_when',
-  'amount', 'proof', 'which_is_right', 'something_else_about_it', 'anything_else', 'nothing',
+  'amount', 'proof', 'which_is_right', 'something_else_about_it', 'other_work', 'anything_else', 'nothing',
 ] as const;
 export type WhatAQuestionAsks = (typeof WHAT_A_QUESTION_ASKS)[number];
-/** These name no one thing, so asking one again is not asking the same question again. */
-const NAMES_NO_ONE_THING: readonly string[] = ['something_else_about_it', 'anything_else', 'nothing'];
+/** These name no one thing, so asking one again is not asking the same question again. Only anything_else can come before an ending: "I do not know" to what else they have been working on closed six of 54 check-ins (2 January 2027). */
+export const NAMES_NO_ONE_THING: readonly string[] = ['something_else_about_it', 'other_work', 'anything_else', 'nothing'];
 
 /** One thing they are handling. What is known about it is their own words, held as claims (Claim.item), so it has one home. */
 export interface AnItem { id: string; item: string; notKnown: string[]; stillOpen: string[] }
@@ -61,7 +61,7 @@ export const THE_ONE_TURN_SCHEMA = {
               },
             },
             not_known: { type: 'array', items: { type: 'string' }, description: 'What they said they do not know, or that there is none of yet.' },
-            still_open: { type: 'array', items: { type: 'string' }, description: 'Each part worth knowing that neither they nor the record have given and that they would know from their own work, what holds it up first. Leave out what you have asked and they have answered, however little they said, what they cannot say and what rests on it, such as the next step or the day, and what is somebody else\'s to know. When they say it is done, the one part is something that shows it, where a photo, a file or a message could and none was given. Empty when it is not theirs, or is a part of their job rather than a piece of work, such as looking after the stores.' },
+            still_open: { type: 'array', items: { type: 'string' }, description: 'What is worth asking them about it, what holds it up first: what neither they nor the record have given. What you have asked and they have answered is not open, however little they said. When they say it is done, the one part is something that shows it, where a photo, a file or a message could and none was given. Empty when it is not theirs, or is a part of their job rather than a piece of work, such as looking after the stores.' },
           },
           required: ['id', 'item', 'known', 'not_known', 'still_open'],
         },
@@ -82,18 +82,18 @@ export const THE_ONE_TURN_SCHEMA = {
       ends: {
         type: 'string',
         enum: ['no', 'they_said_they_are_done', 'they_had_nothing_to_add'],
-        description: 'they_said_they_are_done: they told you to finish or that they are finished. they_had_nothing_to_add: you asked whether there is anything else, and they said there is not, or you asked it twice in a row and both answers were only that they do not know. Anything else is no, including an answer that tells you something more, even about a thing already on your list, one "I do not know", "none", waiting for somebody, saying what their job is, and asking when or how this ends.',
+        description: 'they_said_they_are_done: they told you to finish or that they are finished. they_had_nothing_to_add: your last question was whether there is anything else, and they said no, or that they do not know. Anything else is no, including news you already have, told again, and asking when or how this ends.',
       },
       next: {
         type: 'object',
         description: 'The question your message asks, taken from still_open, or from not_answered when nothing else is open.',
         properties: {
           item: { type: 'string', description: 'The id of the thing it is about. Empty when it is about none of them.' },
-          asks: { type: 'array', items: { type: 'string', enum: [...WHAT_A_QUESTION_ASKS] }, description: 'What it asks for. what_is_in_the_way when it asks what holds something up, in any words. by_when when it asks for a day to come, also the day of their own next step. something_else_about_it only when none of the others fits. which_is_right when two things do not agree, or a document reads differently. anything_else when it asks openly what else there is. nothing when the message asks no question.' },
+          asks: { type: 'array', items: { type: 'string', enum: [...WHAT_A_QUESTION_ASKS] }, description: 'What it asks for. what_is_in_the_way: what holds something up, in any words. by_when: any day to come. something_else_about_it: only when nothing else here fits. which_is_right: two things do not agree, or a document reads differently. other_work: what else they have been working on, or any other piece of work. anything_else: only whether there is anything else to add. nothing: the message asks no question.' },
         },
         required: ['item', 'asks'],
       },
-      reply: { type: 'string', description: 'The message to send them. It asks the question in next, and when the check-in ends it asks nothing.' },
+      reply: { type: 'string', description: 'The message to send them, which asks the question in next.' },
     },
     required: ['they_mean', 'items', 'now_known', 'not_answered', 'they_asked_you', 'corrected_you', 'pass_it_on', 'ends', 'next', 'reply'],
   },

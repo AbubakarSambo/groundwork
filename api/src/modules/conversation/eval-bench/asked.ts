@@ -15,7 +15,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { askedMostOften } from '../../../../journey/whatsapp/how-it-went';
-import { WHAT_A_QUESTION_ASKS } from '../one-call-hears-the-check-in';
+import { NAMES_NO_ONE_THING, WHAT_A_QUESTION_ASKS } from '../one-call-hears-the-check-in';
 import { ask, JUDGE_MODEL } from './judge';
 import { costOf, inBatches } from './results';
 import { usage } from './target';
@@ -101,7 +101,7 @@ export function howItEnded(c: AChat, theyEndedAt: number): AnEnd {
 }
 const sameWords = (c: AChat) => askedMostOften(c.turns.filter((t) => t.from !== 'ERROR').map((t) => ({ ours: ours(t), text: t.text }))).times > 1;
 /** Which of its own labels to hold against the reader's: those that name something. */
-const named = (asks: string[]) => asks.filter((a) => !['something_else_about_it', 'anything_else', 'nothing'].includes(a));
+const named = (asks: string[]) => asks.filter((a) => !NAMES_NO_ONE_THING.includes(a));
 function labels(rows: Row[]): { same: number; of: number } {
   const both = rows.flatMap(({ chat, reading }) => chat.turns.flatMap((t, i) => {
     const mine = named((t.asks ?? []).map((a) => a.asks)), other = named(reading?.questions.find((q) => q.at === i + 1)?.asks ?? []);
