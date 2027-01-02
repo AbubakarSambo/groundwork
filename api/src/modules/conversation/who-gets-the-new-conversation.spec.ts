@@ -48,6 +48,7 @@ describe('a second try the lean conversation does not make', () => {
     const s: any = Object.create(ConversationService.prototype);
     s.logger = { log: jest.fn(), warn: jest.fn() };
     s.anthropic = { respond: jest.fn(async () => "Hello, good to see you. What's on your mind today?") };
+    s.prisma = { checkIn: { findUnique: jest.fn(async () => null) } };
     return s;
   };
 

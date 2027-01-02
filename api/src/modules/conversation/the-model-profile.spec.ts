@@ -67,6 +67,13 @@ describe('the model profile', () => {
     expect((GoogleGenAI as unknown as jest.Mock).mock.calls[0][0]).toMatchObject({ location: 'us-central1' });
   });
 
+  /* The client stops any call at the longest wait in use, so a wait of the new conversation's must fit inside it. */
+  it('every wait of the new conversation fits inside the longest call, which it does not lengthen for anybody', () => {
+    const { aTurn, anAnswer } = theModelProfile(THE_ONE_CALL_RUNS_ON).waits;
+    expect(aService('gemini-2.5-pro').theLongestCall).toBe(480_000);
+    expect(Math.max(aTurn, anAnswer)).toBeLessThan(480_000);
+  });
+
   describe('the one call names its own model, and nothing else moves with it', () => {
     const answers = (client: any) => { client.models.generateContent = jest.fn(async () => ({ candidates: [{ content: { parts: [{ text: 'ok' }, { functionCall: { name: 't', args: { a: 1 } } }] } }], text: 'ok' })); return client.models.generateContent as jest.Mock; };
     const tool = { name: 't', description: '', input_schema: { type: 'object', properties: {} } };

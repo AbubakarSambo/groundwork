@@ -401,7 +401,7 @@ export class AnthropicService implements OnApplicationBootstrap {
    */
   /** The longest deadline any model call has: the client's ceiling and the transport's stream timeouts (aConnectionOpensWithin) are this one value. */
   get theLongestCall(): number {
-    return Math.max(...[this.reports, this.talking, theModelProfile(THE_ONE_CALL_RUNS_ON)].map((p) => p.waits.aWorkbook));
+    return Math.max(this.reports.waits.aWorkbook, this.talking.waits.aWorkbook);
   }
 
   private clientIn(region: string): GoogleGenAI {

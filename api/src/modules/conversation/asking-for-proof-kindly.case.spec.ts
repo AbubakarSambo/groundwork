@@ -28,7 +28,7 @@ describe('asking for proof kindly', () => {
   it('asks kindly, and never says a thing counts as proven', () => {
     expect((PROOF as any).A_THING_SAID_DONE_IS_THEIR_WORD).toBeUndefined();
     const lean = fs.readFileSync(path.join(__dirname, 'the-lean-conversation.ts'), 'utf8');
-    expect(lean).toContain('When something can be shown, ask for it kindly. "A photo of the order is enough."');
+    expect(lean).toContain('ask for that once, and kindly. "A photo of the order is enough."');
     expect(lean).not.toContain('counts as proven');
   });
 });
