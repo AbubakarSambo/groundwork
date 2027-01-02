@@ -1457,7 +1457,7 @@ export class ConversationService {
   private async theFirstOpeningWritten(checkIn: any, instructions: string): Promise<string> {
     const raw = await this.anthropic.respond(instructions, [{ role: 'user', content: THE_PERSON_HAS_ARRIVED }]).catch(() => '');
     if (!raw.trim()) return '';
-    const held = await this.theOpenerIsHeldToTheSameBar(checkIn.id, instructions, THE_PERSON_HAS_ARRIVED, forHumans(this.withTheLeadsQuestionsWhereMarked(checkIn.id, raw)));
+    const held = await this.theOpenerIsHeldToTheSameBar(checkIn.id, instructions, THE_PERSON_HAS_ARRIVED, forHumans(this.withTheLeadsQuestionsWhereMarked(checkIn.id, raw)), await this.theOneCallHearsIt(checkIn));
     const saved = await this.theTurnAsItIsSaved(checkIn, withoutAnAnswerToItsOwnQuestion(held)).catch(() => '');
     return aTurnTheyCanAnswer(saved) ? saved : '';
   }
@@ -1739,6 +1739,7 @@ export class ConversationService {
     const freshAsks = fromTheRecord?.kind === 'fresh' ? fromTheRecord.asks : null;
     if (prepared) this.logger.log(`Check-in ${checkIn.id}: the opener as prepared in advance or as it was told, so no model call.`);
     if (freshLine) this.logger.log(`Check-in ${checkIn.id}: the fact line from the record now; the first question is written fresh.`);
+    const oneCall = await this.theOneCallHearsIt(checkIn);
     const openerSystem = alreadyWritten || prepared ? '' : await this.theOpenersInstructions(checkIn);
     if (!alreadyWritten) this.logger.log(`Check-in ${checkIn.id}: opener prompt ${openerSystem.length} chars.`);
     /* The opener is saved through the same step as every turn, so it is read against its own prompt. */
@@ -1810,7 +1811,7 @@ export class ConversationService {
     const theOpening = this.anchorWeekForThisTurn.get(checkIn.id) && !alreadyWritten ? withoutAnAnnouncedAngle(forHumans(reply)) : forHumans(reply);
     const held = alreadyWritten
       ? forHumans(reply)
-      : prepared || freshLine ? forHumans(reply) : await this.theOpenerIsHeldToTheSameBar(checkIn.id, openerSystem, beginMessage, theOpening);
+      : prepared || freshLine ? forHumans(reply) : await this.theOpenerIsHeldToTheSameBar(checkIn.id, openerSystem, beginMessage, theOpening, oneCall);
     /* Before this person has typed a word in any session, nothing can be "you said". See the module. */
     const saidSoFar = await (this.prisma.conversationTurn?.count?.({ where: { role: TurnRole.PERSON, checkIn: { participantId: checkIn.participantId } } }) ?? Promise.resolve(1)).catch(() => 1)
       /* And what is on their own record (imported, or brought over): a person with a record has said things, and the
@@ -1885,8 +1886,8 @@ export class ConversationService {
       },
     });
     await underWay();
-    /* What the record already gives of the lead's fields is read now the opening is said, so the first answer's turn knows it and the opening never waited on it (noteWhatTheRecordGives). */
-    this.noteWhatTheRecordGives(checkIn.id).catch((err: any) => this.logger?.warn?.(`What the record gives was not read for ${checkIn.id}: ${err?.message}`));
+    /* What the record already gives of the lead's fields is read now the opening is said, so the first answer's turn knows it and the opening never waited on it (noteWhatTheRecordGives). The one call keeps its own list. */
+    if (!oneCall) this.noteWhatTheRecordGives(checkIn.id).catch((err: any) => this.logger?.warn?.(`What the record gives was not read for ${checkIn.id}: ${err?.message}`));
     /* A session that opens after a document was attached opens with what we have from it. Once. */
     const contextAtTheTop = await this.theNumbersThatFoundTheirPerson(checkIn as any);
     return { reply: contextAtTheTop ? (fromTheRecordsLine ? `${aiTurn.content}\n\n${contextAtTheTop}` : `${contextAtTheTop}\n\n${aiTurn.content}`) : aiTurn.content, theOpener: aiTurn.content, ...(fromTheRecordsLine ? { personalOpening: true } : {}), groundId: checkIn.groundId, brief: this.briefFor(ground, this.whoIsReadingIt(ground as any, checkIn as any), await this.untoldGoalsOn(checkIn.groundId)), ...(this.anchorVersionForThisTurn.get(checkIn.id) ? { promptVersionId: this.anchorVersionForThisTurn.get(checkIn.id) } : {}) };
@@ -2303,6 +2304,7 @@ export class ConversationService {
     fullSystem: string,
     beginMessage: string,
     opener: string,
+    oneCall = false,
   ): Promise<string> {
     const faults = (text: string) => {
       const out: { why: string; instruction: string }[] = [];
@@ -2320,7 +2322,8 @@ export class ConversationService {
     if (!wrong.length) return opener;
     this.logger.warn(`Check-in ${checkInId}: the opener ${wrong.map((w) => w.why).join(' and ')}; asking again.`);
 
-    const second = await this.aSecondTry(checkInId, fullSystem, wrong.map((w) => w.instruction).join('\n\n'), [{ role: 'user', content: beginMessage }])
+    const instruction = wrong.map((w) => w.instruction).join('\n\n');
+    const second = oneCall && !this.theOneCallKeeps(instruction) ? '' : await this.aSecondTry(checkInId, fullSystem, instruction, [{ role: 'user', content: beginMessage }])
       .then((t) => forHumans(t))
       .catch(() => '');
     if (second.trim() && faults(second).length === 0) {
@@ -2774,9 +2777,16 @@ export class ConversationService {
     }
   }
 
-  /** Whether the one call may hear this check-in. Setup, a clarification, a self-correction and a finished check-in stay as they are, and so does the team baseline, which is known once the prompt is built. */
-  private oneCallMayHear(checkIn: any): boolean {
-    return leanIsOnForThisProcess() && checkIn.status !== CheckInStatus.COMPLETED && !checkIn.isSelfCorrection && !checkIn.isClarification && !checkIn.isSetup;
+  /**
+   * WHETHER THE ONE CALL HEARS THIS CHECK-IN. The one place it is decided, for the prompt, the opening, the reply and its checks alike: decided in
+   * two places, a clarification was written the old way from the new prompt, which never said what had been questioned (2 January 2027). Setup, a
+   * clarification, a self-correction, a finished check-in and the anchor's check-ins with somebody on the lead's team stay wholly as they are.
+   */
+  private async theOneCallHearsIt(checkIn: any): Promise<boolean> {
+    if (!leanIsOnForThisProcess() || checkIn.status === CheckInStatus.COMPLETED || checkIn.isSelfCorrection || checkIn.isClarification || checkIn.isSetup) return false;
+    if (checkIn.participant?.partyType === PartyType.INITIATOR) return true;
+    const ground = await this.prisma.ground.findUnique({ where: { id: checkIn.groundId }, select: { startedFrom: true, scenario: true } });
+    return !(aCheckInStartedFromTheAnchor(ground) && (await theAnchorScenarioIsOn(this.prisma)) === true);
   }
 
   /** What the one call is told: the check-in as it stands, and what is about this message alone. */
@@ -2841,7 +2851,7 @@ export class ConversationService {
     try {
       const message = withoutBankDetails(words);
       const checkIn: any = typeof one === 'string' ? await this.prisma.checkIn.findUnique({ where: { id: one }, include: { participant: { include: { user: { select: { firstName: true, lastName: true } } } } } }) : one;
-      if (!checkIn || !this.oneCallMayHear(checkIn)) return;
+      if (!checkIn || !(await this.theOneCallHearsIt(checkIn))) return;
       const turns = await this.prisma.conversationTurn.findMany({ where: { checkInId: checkIn.id }, orderBy: { createdAt: 'asc' } });
       const stamps: AStamp[] = [];
       const prompt = this.composeSystemPrompt(checkIn, message, { stampLater: stamps });
@@ -2855,8 +2865,6 @@ export class ConversationService {
         this.whatIsAboutThisMessage(checkIn, message),
         this.prisma.checkIn.findUnique({ where: { id: checkIn.id }, select: { whatWeHave: true, closeHeldAt: true } }),
       ]);
-      /* The anchor's check-ins are not heard by the one call, or add what they agreed to. */
-      if (this.anchorWeekForThisTurn.get(checkIn.id)) return;
       await theOneTurn(this.startedAhead.toStart(this.anthropic) as any, {
         system: this.whatTheOneCallReads(composed, about), history: theConversationSoFar([...turns, { role: TurnRole.PERSON, content: message }]),
         soFar: (kept?.whatWeHave as unknown as WhatWeHave) ?? null, readBack: !!kept?.closeHeldAt, mayAskAgain: !!about.aboutTheirDeadline,
@@ -3025,8 +3033,8 @@ export class ConversationService {
       const saidBack = await this.saidBackAsATurn(checkIn as any, { heard: message }).catch((err: any) => { this.logger.warn(`Check-in ${checkIn.id}: the voice note could not be said back, so it is answered as typed words: ${err?.message ?? err}`); return null; });
       if (saidBack) return { reply: saidBack.reply, sessionComplete: false };
     }
-    /* ONE CALL HEARS THIS CHECK-IN (one-call-hears-the-check-in.ts): it keeps the list itself, so nothing notes the message apart from it. Setup, a clarification, a self-correction and a finished check-in stay as they are, and so does the team baseline, below. */
-    const oneCallMayHearIt = this.oneCallMayHear(checkIn);
+    /* ONE CALL HEARS THIS CHECK-IN (one-call-hears-the-check-in.ts): it keeps the list itself, so nothing notes the message apart from it. */
+    const oneCall = await this.theOneCallHearsIt(checkIn);
     const composedBefore = await this.thePromptFor(checkIn, message);
     const anchored = this.theAnchorWeekWords(checkIn.id);
     /* The team baseline learns how their work looks; it does not turn a period into a date or hold what they said against a number. */
@@ -3054,14 +3062,13 @@ export class ConversationService {
     }
 
     /* A promise named only by "it" or "that" is asked once what it is, when nothing else is being asked this turn (a-vague-promise-says-what-it-is). */
-    const whatItIs = oneCallMayHearIt || inTheBaseline || aboutTheirDeadline || numbersGap ? null : askWhatItIs(message, repliesInThisCheckIn);
+    const whatItIs = oneCall || inTheBaseline || aboutTheirDeadline || numbersGap ? null : askWhatItIs(message, repliesInThisCheckIn);
     if (whatItIs) this.logger.log(`Check-in ${checkIn.id}: a promise named only by a pronoun; asking once what it is.`);
     /* Their answer to that question is marked, so the promise keeps it in their words. */
     const lastReply = await Promise.resolve((this.prisma.conversationTurn as any).findFirst?.({ where: { checkInId: checkIn.id, role: TurnRole.AI }, orderBy: { createdAt: 'desc' }, select: { content: true } }))
       .catch(() => null) as { content: string | null } | null;
     const saysWhatItIs = askedWhatItIs(lastReply?.content ?? '');
     /* No question limit and no forced close: the model offers to wrap up in its own words, and closes when it has what it needs (a-short-day.ts). */
-    const oneCall = oneCallMayHearIt && !inTheBaseline && !anchored.before.length && !anchored.last;
     const fullSystem = [composed, inTheBaseline ? null : A_SHORT_DAY, inTheBaseline ? null : aboutTheirDeadline, numbersGap ? askWhichItIs(numbersGap) : null, whatItIs, inTheBaseline || (checkIn as any).isSelfCorrection ? null : checkIn.status === CheckInStatus.COMPLETED ? IT_IS_FINISHED_ALREADY : HOW_A_CHECK_IN_ENDS]
       .filter(Boolean)
       .join('\n\n')
@@ -3283,7 +3290,7 @@ export class ConversationService {
       let screened = screen(stripped.text, known, readerName, conversationSoFar);
       /* The model asked once more, with one instruction, and its reply screened and saved by the same steps as this one. */
       askOnceMore = async (instruction: string) => {
-        const again = this.withTheLeadsQuestionsWhereMarked(checkIn.id, await this.aSecondTry(checkIn.id, systemNow, instruction, history, oneCall).catch(() => ''));
+        const again = this.withTheLeadsQuestionsWhereMarked(checkIn.id, await this.aSecondTry(checkIn.id, systemNow, instruction, history).catch(() => ''));
         if (!forHumans(again).trim()) return { text: '', closes: false, askedTheRole: false };
         const second = screen(withoutQuotesTheyDidNotSay(forHumans(again), quotable), known, readerName, conversationSoFar).text;
         return { text: await this.theTurnAsItIsSaved(checkIn as any, second, [], oneCall), closes: textHadCloseMarker(again), askedTheRole: theModelSaidItAskedTheRole(again) };
@@ -3913,7 +3920,7 @@ export class ConversationService {
         return screened;
       };
       const failedInstructions: string[] = [];
-      const firstReply = await theChecks(screened, async (instruction) => { if (!this.theLeanVersionDropsIt(instruction)) failedInstructions.push(instruction); return ''; });
+      const firstReply = await theChecks(screened, async (instruction) => { if (!oneCall || this.theOneCallKeeps(instruction)) failedInstructions.push(instruction); return ''; });
       screened = firstReply;
       if (failedInstructions.length) {
         this.logger.warn(`Check-in ${checkIn.id}: ${failedInstructions.length} check(s) failed on the reply; asking again once with all of them.`);
@@ -4209,9 +4216,8 @@ export class ConversationService {
      * first: a turn is either a question or a close. Round 2 failed XP-FIN for ending on a fixed "Thank you. That is noted.", which is gone.
      *
      * Where they asked us something, the answer to it is a whole turn, because our question is still open, and it never closes the check-in.
-     * In the lean conversation a turn may end without a question (help given, a remark, thanks), so what it wrote stands and stays open.
      */
-    if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '') && !((heard ? (heard as TheOneTurn).asksNothing : theyAskedUs || (!oneCall && leanIsOnForThisProcess())) && aiTurn.content?.trim())) {
+    if (!sessionComplete && !leavingEarlyHandled && !aTurnTheyCanAnswer(aiTurn.content ?? '') && !((heard ? (heard as TheOneTurn).asksNothing : theyAskedUs) && aiTurn.content?.trim())) {
       const theCloseWasRefused = signalled && !close.ready;
       const whatIsLeft = hadCloseMarker || this.closesInOtherWords(reply, message) ? '' : aiTurn.content ?? '';
       const second = await askOnceMore(askedOnceMoreBecause(whyTheGuardsCut, { mayClose: !theCloseWasRefused && !oneCall }));
@@ -4798,17 +4804,16 @@ export class ConversationService {
     return system;
   }
   /**
-   * THE ONE WAY A REPLY IS ASKED FOR AGAIN. Nothing is sent where the lean conversation makes no second try, and the caller keeps its first reply.
-   * It was a stand-in text handed to the model client to be left unsent; the client's check for it was lost in a merge, so that text became the
+   * THE ONE WAY A REPLY IS ASKED FOR AGAIN. Whoever asks decides first whether a second try is made at all (theOneCallKeeps). That
+   * was a stand-in text handed to the model client to be left unsent; the client's check for it was lost in a merge, so that text became the
    * whole prompt of the second opener, and Halima's first check-in opened "what's on your mind today?" (31 December 2026).
    */
-  private async aSecondTry(checkInId: string, system: string, instruction: string, history: { role: 'user' | 'assistant'; content: string }[], whateverItSays = false): Promise<string> {
-    if (!whateverItSays && this.theLeanVersionDropsIt(instruction)) return '';
+  private async aSecondTry(checkInId: string, system: string, instruction: string, history: { role: 'user' | 'assistant'; content: string }[]): Promise<string> {
     return this.anthropic.respond(this.keptForTheLeakCheck(checkInId, `${system}\n\n${instruction}`), history);
   }
-  /* THE LEAN CONVERSATION (replays on this computer only): no second try for style; the five that guard a hard limit stay, and the one for a reply with nothing left to send. See the-lean-conversation.ts. */
-  private theLeanVersionDropsIt(instruction: string): boolean {
-    return leanIsOnForThisProcess() && !aSecondTryTheLeanVersionKeeps(instruction, [HERS_TO_DRAW, IT_NAMED_THE_UNTOLD_NUMBER, THEY_CORRECTED_YOU, SAY_THE_DATE('', ''), A_STANDING_IS_NOT_A_TARGET(0, 0), NOT_SENT]);
+  /* Where the one call hears the check-in there is no second try for style; the five that guard a hard limit stay, and the one for a reply with nothing left to send. See the-lean-conversation.ts. */
+  private theOneCallKeeps(instruction: string): boolean {
+    return aSecondTryTheLeanVersionKeeps(instruction, [HERS_TO_DRAW, IT_NAMED_THE_UNTOLD_NUMBER, THEY_CORRECTED_YOU, SAY_THE_DATE('', ''), A_STANDING_IS_NOT_A_TARGET(0, 0), NOT_SENT]);
   }
   private _retryInstructionsForThisTurn?: Map<string, string[]>;
   private get retryInstructionsForThisTurn(): Map<string, string[]> {
@@ -4880,6 +4885,7 @@ export class ConversationService {
     /* The opener is a different job from a turn - see only-the-rules-this-turn-needs. */
     how?: { forTheOpener?: boolean; /** Given where the message may turn out not to be the check-in's: what the prompt raises is put here to stamp, and not stamped (thePromptFor). */ stampLater?: AStamp[] },
   ): Promise<string> {
+    const oneCall = await this.theOneCallHearsIt(checkIn);
     const stamp = async (write: AStamp): Promise<void> => { if (how?.stampLater) how.stampLater.push(write); else await write(); };
     /* Which of their own sessions this is (theirOwnSessionNumber): 1 for their first conversation, even for somebody added in session 3. */
     const theirOwn = await theirOwnSessionNumber(this.prisma, checkIn);
@@ -5486,7 +5492,7 @@ export class ConversationService {
     }
 
     const intakeBlock = buildIntakeBlock({
-      theOneCall: leanIsOnForThisProcess(),
+      theOneCall: oneCall,
       scenario: ground.scenario,
       // A cohort at the START is an onboarding period whose end decides
       // something about each person; the same scenario later is a repeatable
@@ -6469,8 +6475,8 @@ The ground will close toward one of these end states: ${endStates || 'the partie
      * to type waits for nothing; the wait only ever costs anything to somebody answering faster
      * than they could read. It is bounded, because a hung note must never hold a conversation.
      */
-    /* The lean conversation is not handed the planner's question, so it waits for no note. */
-    const planned = !leanIsOnForThisProcess();
+    /* The one call is not handed the planner's question, so it waits for no note. */
+    const planned = !oneCall;
     if (planned) await this.theNoteFromTheLastTurnLands(checkIn.id);
     /* What the record holds for them across every session of this check-in, not this session's notes alone (M23). */
     const { whole: notes, theirAnswers, before } = await this.whatTheRecordHoldsForThem(checkIn.id);
@@ -7111,10 +7117,9 @@ The ground will close toward one of these end states: ${endStates || 'the partie
     /* The engine's rules open the prompt and are never rewritten; everything joined after them is walked. */
     const theRules = [systemPrompt, theirLanguage, VOCABULARY_RULE, A_CORRECTION_IS_NOT_A_SCOLDING, ANSWER_THE_REMARK, OPEN_WITH_SOMETHING_THEY_DO_NOT_ALREADY_HAVE].filter(Boolean).join('\n\n');
     /*
-     * THE LEAN CONVERSATION, FOR SIDE-BY-SIDE REPLAYS ON THIS COMPUTER ONLY (fix list, item 4). Never on where people are:
-     * see leanIsOnForThisProcess. The short core in place of the rulebook, then the facts and the libraries, and nothing else.
+     * WHERE THE ONE CALL HEARS THE CHECK-IN (theOneCallHearsIt): the short core in place of the rulebook, then the facts and the libraries, and nothing else.
      */
-    if (leanIsOnForThisProcess()) {
+    if (oneCall) {
       const theLeanRules = [THE_LEAN_CORE, theirLanguage].filter(Boolean).join('\n\n');
       return [THE_LEAN_CORE, theirLanguage, whoSeesBlock, aComplaintBlock, whoRunsIt, today(new Date(), theZoneHere), intakeBlock, recordAlreadyHolds, managingBlock, alreadyGiven, ...pendingLines, ...evidenceLines, theirWeek, howWeDoIt, simplerWords, finalSessionContext, returningUserContext, salesGathersBlock, referencesBlock, feeNotesWaitBlock, invoicesToRaiseBlock, templateBlock, directionBlock, theJob, whatMattersNow, whereTheWorkStands, dynamicContext, docContext, notesBlock, deliveriesBlock, theirCommitments, nobodyOwns, notSettledBlock, leadsQuestions, betweenBlock, howWeWork, theOneThingToday, whatTheyCouldNotSayBefore(before)]
         .filter(Boolean).join('\n\n').replace(/^[\s\S]*$/, (all) => theRulesKeptTheRestWithoutStandInLabels(all, theLeanRules, calledHere));
@@ -9822,7 +9827,7 @@ ${told}` : '';
    */
   async noteWhatTheRecordGives(checkInId: string): Promise<void> {
     /* Optional, as for the notes themselves: a service built off its prototype has no queue, and so no note to add to. */
-    if (!this.notesInFlight || leanIsOnForThisProcess()) return;
+    if (!this.notesInFlight) return;
     const queued = (this.notesInFlight.get(checkInId) ?? Promise.resolve())
       .catch(() => undefined)
       .then(() => this.noteWhatTheRecordGivesNow(checkInId));

@@ -38,16 +38,16 @@ describe('a second try the lean conversation does not make', () => {
   it('Halima reads the opening about her batches: an opening a little long is never swapped for one written with no instructions', async () => {
     const s = service();
     const opening = `Kanem Cement Batch 7 and Batch 8, Kanem Fertilizer Batch 2, and the letters for the Group President's office are the federal requests open right now, and each one of them has papers that say where it stands and what it is waiting for today at each of the offices. Do you have the letters or approvals for any of those, as a photo, a file, a voice note or a forwarded message?`;
-    expect(await s.theOpenerIsHeldToTheSameBar('ci-1', 'THE WORK', '<<BEGIN_CHECK_IN>>', opening)).toBe(opening);
+    expect(await s.theOpenerIsHeldToTheSameBar('ci-1', 'THE WORK', '<<BEGIN_CHECK_IN>>', opening, true)).toBe(opening);
     expect(s.logger.warn).toHaveBeenCalledWith(expect.stringMatching(/the opener \d+ words/));
     expect(s.anthropic.respond).not.toHaveBeenCalled();
   });
 
   it('is not sent for style, and one that guards a hard limit goes with the whole prompt', async () => {
     const s = service();
-    expect(await s.aSecondTry('ci-1', 'THE WORK', ASK_ONE_THING, [])).toBe('');
-    expect(s.anthropic.respond).not.toHaveBeenCalled();
+    expect(s.theOneCallKeeps(ASK_ONE_THING)).toBe(false);
     for (const kept of [HERS_TO_DRAW, IT_NAMED_THE_UNTOLD_NUMBER, THEY_CORRECTED_YOU, SAY_THE_DATE('end of year', 'Thursday 31 December'), A_STANDING_IS_NOT_A_TARGET(4, 6), askedOnceMoreBecause([], { mayClose: false })]) {
+      expect(s.theOneCallKeeps(kept)).toBe(true);
       await s.aSecondTry('ci-1', 'THE WORK', kept, []);
       expect(s.anthropic.respond).toHaveBeenLastCalledWith(`THE WORK\n\n${kept}`, []);
     }

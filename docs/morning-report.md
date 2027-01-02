@@ -1,5 +1,15 @@
 # Morning report
 
+## 2 January 2027: one decision on who gets the new conversation (behind the test switch)
+
+With the test switch on, every check-in was given the new conversation's instructions, but the new conversation does not take all of them. Somebody asked to clarify something, or somebody correcting an earlier session, was answered the old way from instructions that no longer said what had been questioned. No run showed it, because none of the played chats is one of those. Nobody real met it, because the switch works only in tests.
+
+There is now one decision, and the instructions, the opening, the reply and its checks all follow it. A clarification, a self-correction, setting up, a finished check-in and the anchor's check-ins with the lead's team stay wholly as they are today. A finished check-in that somebody adds something to is open again, as today, and is then heard like any open one.
+
+How it meets the five rules. One, the cause was that two places decided it, and every place that read the switch now reads the one decision. Two, the second decision, its special cases and one unused argument are gone. Three, one function owns it. Four, no words are matched. Five, a test for each of the six kinds compares the whole of the instructions with the switch on and off, and they are the same.
+
+**Tell Hafsah this**: when the new conversation is switched on, clarifications, corrections, setting up and the anchor's team check-ins will not change.
+
 ## 2 January 2027: a correction replaces only the thing it is about (LIVE)
 
 Somebody says "The stock count is due on 15 January, and the auditor comes on 15 January", and then "Sorry, the count is due on the 22nd". If the correction named only "15 January", both lines were marked as replaced, and the auditor left the board although that was still true. Model B saw this before it reached anybody. The reading is now told to name what the day belongs to. If it still names only the day, and two different things hold that day, neither line is replaced, because the words do not say which was wrong.

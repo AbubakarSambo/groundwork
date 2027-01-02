@@ -404,6 +404,57 @@ describe('a question about a weekday they named, still to come', () => {
   });
 });
 
+/* 2 January 2027: the prompt and the reply decided it apart, so somebody asked to clarify was answered the old way from a prompt that never said what was questioned. */
+describe('a check-in the one call does not hear is wholly as it was', () => {
+  afterEach(switchOff);
+  const QUESTIONED = 'Batch 7 was paid in October.';
+  const KINDS: [string, { row?: any; ground?: any; says?: string }][] = [
+    ['a clarification', { row: { isClarification: true, clarificationTarget: 'inf1' }, says: QUESTIONED }],
+    ['a self-correction', { row: { isSelfCorrection: true, selfCorrectionTargetSession: 1 }, says: QUESTIONED }],
+    ['setting up', { row: { isSetup: true } }],
+    /* Asked about, it stays finished. Something added to it opens it again, and then it is an open check-in like any other. */
+    ['a finished check-in', { row: { status: 'COMPLETED', completedAt: new Date() } }],
+    ['the team baseline, the first week from the anchor', { row: { sessionNumber: 1 }, ground: { scenario: 'HELP_TEAM_UNDERSTAND' } }],
+    ['a later week from the anchor', { row: { sessionNumber: 2 }, ground: { scenario: 'HELP_TEAM_UNDERSTAND' } }],
+  ];
+  const made = ({ row, ground }: { row?: any; ground?: any }) => {
+    const h = musa('It was not October.', [turnOf()]);
+    Object.assign(h.row, row);
+    const find = h.s.prisma.ground.findUnique;
+    h.s.prisma.ground.findUnique = jest.fn(async (q: any) => ({ ...(await find(q)), ...ground }));
+    h.s.prisma.report = { findUnique: jest.fn(async () => ({ inferences: [{ id: 'inf1', text: QUESTIONED, reason: 'he said so', participantLabel: 'P1' }] })) };
+    h.s.prisma.recordEntry.findMany = jest.fn(async () => [{ type: 'FACT', text: QUESTIONED }]);
+    h.s.prisma.platformSetting = { findUnique: jest.fn(async () => null) };
+    return h;
+  };
+  const prompts = async (kind: { row?: any; ground?: any }) => {
+    const h = made(kind);
+    const it = await h.s.prisma.checkIn.findUnique({ where: { id: 'ci1' } });
+    return [await h.s.composeSystemPrompt(it, 'It was not October.'), await h.s.composeSystemPrompt(it, undefined, { forTheOpener: true })];
+  };
+
+  it.each(KINDS)('%s: the same instructions as with the switch off, in the opening and after it, and never the one call', async (_what, kind) => {
+    const before = await prompts(kind);
+    switchOn();
+    expect(await prompts(kind)).toEqual(before);
+    if (kind.says) expect(before[0]).toContain(kind.says);
+    const h = made(kind);
+    h.s.whatTheyMean = jest.fn(async () => ({ kind: 'question' }));
+    await h.send();
+    await h.s.beginTheNextMessage('ci1', 'It was not October.');
+    expect(h.ours()).toHaveLength(0);
+    expect(h.systems.length).toBeGreaterThan(0);
+  });
+
+  it('whoever leads an anchor check-in, and an ordinary check-in, are heard by it', async () => {
+    switchOn();
+    for (const kind of [{ ground: {} }, { row: { participant: { partyType: 'INITIATOR' } }, ground: { scenario: 'HELP_TEAM_UNDERSTAND' } }]) {
+      const h = made(kind);
+      expect(await h.s.theOneCallHearsIt(await h.s.prisma.checkIn.findUnique({ where: { id: 'ci1' } }))).toBe(true);
+    }
+  });
+});
+
 describe('with the switch off', () => {
   it('the one call is never made, and the message is noted as before', async () => {
     const h = musa('I do not know.', [turnOf()]);
