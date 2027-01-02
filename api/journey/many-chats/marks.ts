@@ -2,7 +2,7 @@
 import { endedForThem, everyQuestion, offersTheEnd, saidTheyDoNotKnow, theDateTheLeadReads, type Message } from '../whatsapp/how-it-went';
 import type { ADay, ASheet } from './a-sheet';
 
-export interface AnAnswer { /** How long the first reply took. Null when none came. */ ms: number | null }
+export interface AnAnswer { /** How long the first reply took. Null when none came. */ ms: number | null; /** What the one call had kept once this reply was given: its list, and every question put so far. Null on the live path. */ list?: unknown }
 export interface APlayedDay { chat: Message[]; answers: AnAnswer[]; /** The person was still talking when the run stopped them. */ stopped: boolean; error?: string }
 export interface APlay {
   sheet: string; way: string; team: string; channel: string; keptBack: boolean;

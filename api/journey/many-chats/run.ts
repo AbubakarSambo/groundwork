@@ -97,7 +97,10 @@ async function theChat(prisma: any, jwt: JwtService, model: AnthropicService, at
   const token = jwt.sign(sessionClaims(at.person, 'link') as any);
   const heard = (replies: string[], ms: number | null) => { played.answers.push({ ms }); for (const text of replies) played.chat.push({ ours: true, text }); return replies.join('\n\n'); };
   let asked = '';
+  /* Kept a moment after the reply, so it is read when they write again, and at the end. */
+  const withItsList = async () => { const last = played.answers[played.answers.length - 1]; if (last) last.list = (await prisma.checkIn.findUnique({ where: { id: checkIn.id }, select: { whatWeHave: true } }))?.whatWeHave ?? null; };
   const says = async (text: string, then?: string) => {
+    await withItsList();
     played.chat.push(...[text, then].filter((t): t is string => !!t).map((t) => ({ ours: false, text: t })));
     if (s.channel === 'whatsapp') { const r = await say(at.phone, text, { then }); return heard(r.replies, r.firstAfterMs); }
     const started = Date.now();
@@ -133,6 +136,7 @@ async function theChat(prisma: any, jwt: JwtService, model: AnthropicService, at
     asked = await says(text);
   }
   if (!(await over())) { played.stopped = true; await says(DONE); }
+  await withItsList();
   /* The screen ends the check-in once it says it is over. */
   if (s.channel === 'app') await http(`/check-ins/${checkIn.id}/complete`, { method: 'POST', token }).catch(() => undefined);
   return played;

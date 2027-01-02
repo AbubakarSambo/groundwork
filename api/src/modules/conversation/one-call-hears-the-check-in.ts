@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { houseStyle, type ChatTurn } from './anthropic.service';
 import { SESSION_CLOSE_MARKER } from './the-close-marker';
 import { PASS_IT_ON_MARKER, THEY_CORRECTED_ME_MARKER } from './prompt-library';
@@ -201,6 +202,10 @@ function theQuestionIn(turn: any): AQuestionPut[] {
   return strings(turn?.next?.asks).filter((a): a is WhatAQuestionAsks => (WHAT_A_QUESTION_ASKS as readonly string[]).includes(a)).map((asks) => ({ item, asks }));
 }
 
+const log = new Logger('TheOneCall');
+/** A refusal in the log: which one it was, and what was asked of which item. Never a word of theirs or of the message. */
+const theRefusalSaid = (why: string, turn: any, tries: string) => `The one call's message was refused${tries}, ${why === ASKED_ALREADY ? 'asked already' : why === ONE_IS_NOT_ANSWERED ? 'one is not answered' : why === NOT_OVER_YET ? 'not over yet' : why === IT_ASKED_NOTHING ? 'it asked nothing' : 'no message'}: ${theQuestionIn(turn).map((q) => `${q.item || 'no one thing'} ${q.asks}`).join(', ') || 'no question'}.`;
+
 type TheModel = { extract: (system: string, history: ChatTurn[], tool: any, options?: any) => Promise<any> };
 
 /**
@@ -218,11 +223,13 @@ export async function theOneTurn(model: TheModel, given: WhatTheOneTurnIsGiven):
   try { turn = await ask(); } catch { return null; }
   const why = turn ? whyItWasNotSent(turn, given) : '';
   if (why !== null) {
+    log.log(theRefusalSaid(why, turn, ' and asked for again'));
     const second = await ask(why).catch(() => null);
     if (second && (!turn || !whyItWasNotSent(second, given))) turn = second;
   }
   if (!turn) return null;
   const stillWrong = whyItWasNotSent(turn, given);
+  if (stillWrong) log.warn(theRefusalSaid(stillWrong, turn, ' twice'));
   /* Where it ended the check-in, its words are a close and are left out. Where it only asked nothing (a refusal), they stand. */
   if (stillWrong === NOT_OVER_YET || stillWrong === IT_ASKED_NOTHING) {
     turn = { ...turn, ends: 'no', next: { item: '', asks: ['anything_else'] }, reply: itStaysOpen(stillWrong === NOT_OVER_YET ? '' : turn.reply.replace(SESSION_CLOSE_MARKER, '')).reply };
