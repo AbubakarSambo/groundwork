@@ -15,7 +15,7 @@ import { nothingYet, type Claim, type WhatWeHave } from './what-we-have-so-far';
 /** What a question can ask about a thing. The model says which its question is, so a question asked before is known by what it asks, not its words. */
 export const WHAT_A_QUESTION_ASKS = [
   'what_it_is', 'where_it_stands', 'who_has_it', 'since_when', 'what_is_in_the_way', 'what_was_tried', 'next_step', 'by_when',
-  'what_if_it_does_not_move', 'amount', 'proof', 'something_else_about_it', 'anything_else', 'nothing',
+  'amount', 'proof', 'something_else_about_it', 'anything_else', 'nothing',
 ] as const;
 export type WhatAQuestionAsks = (typeof WHAT_A_QUESTION_ASKS)[number];
 /** These name no one thing, so asking one again is not asking the same question again. */
@@ -85,7 +85,7 @@ export const THE_ONE_TURN_SCHEMA = {
         description: 'The question your message asks, taken from still_open, or from not_answered when nothing else is open.',
         properties: {
           item: { type: 'string', description: 'The id of the thing it is about. Empty when it is about none of them.' },
-          asks: { type: 'array', items: { type: 'string', enum: [...WHAT_A_QUESTION_ASKS] }, description: 'What it asks for. anything_else when nothing is still open. nothing when the message asks no question.' },
+          asks: { type: 'array', items: { type: 'string', enum: [...WHAT_A_QUESTION_ASKS] }, description: 'What it asks for. anything_else when it asks openly what else there is. nothing when the message asks no question.' },
         },
         required: ['item', 'asks'],
       },
