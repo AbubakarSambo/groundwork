@@ -66,7 +66,7 @@ describe('the record, as each reader reads it', () => {
       ]],
       ['What you finished', [
         'On 6 April 2026, in “Sales team, Q3”, you said, “I will call Naivas about the freezers.” It was done on 20 April 2026.',
-        'On 10 June 2026, in “Supplier review”, you said, “I will chase the freezer delivery.” It was done on 20 June 2026.',
+        'On 10 June 2026, in “Supplier review”, you said, “I will chase the freezer delivery.” It was done.',
       ]],
       ['What was dropped along the way', [
         'On 1 June 2026, in “Sales team, Q3”, you committed to open a second butchery account. It was dropped later.',

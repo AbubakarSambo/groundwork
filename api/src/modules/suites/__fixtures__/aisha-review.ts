@@ -52,15 +52,16 @@ const goals = [
   { id: 'o-accounts', ownerParticipantId: 'pa-sales', isADecisionAboutAPerson: false, name: 'New supermarket accounts', target: 4, count: 5, dueOn: null, updatedAt: at('2026-09-28'), createdAt: at('2026-04-01') },
   { id: 'o-keep', ownerParticipantId: 'pa-sales', isADecisionAboutAPerson: true, name: 'Keep Aisha on after the review', target: null, count: 0, dueOn: null, updatedAt: at('2026-09-28'), createdAt: at('2026-04-01') },
 ];
+/* A day somebody gave is kept at noon, as the store keeps it. A time of day is when it was told, where nobody gave the day it was done. */
 const c = (id: string, participantId: string, text: string, wordForWord: boolean, created: string, status: string, settled: string | null, again: number[] = [], source = 'CHECK_IN') =>
-  ({ id, participantId, text, saidWordForWord: wordForWord, explicit: true, source, status, saidAgainIn: again, settledAt: settled ? at(settled) : null, createdAt: at(created) });
+  ({ id, participantId, text, saidWordForWord: wordForWord, explicit: true, source, status, saidAgainIn: again, settledAt: settled ? new Date(settled.includes('T') ? settled : `${settled}T12:00:00.000Z`) : null, createdAt: at(created) });
 const commitments = [
   c('c1', 'pa-sales', 'I will call Naivas about the freezers', true, '2026-04-06', 'DONE', '2026-04-20'),
   c('c2', 'pa-sales', 'send the price list to Carrefour', false, '2026-05-04', 'NOT_DONE', '2026-05-18'),
   c('c3', 'pa-sales', "I'll visit Quickmart on Ngong Road", false, '2026-05-04', 'DONE', '2026-06-01', [3, 4]),
   c('c4', 'pa-sales', 'open a second butchery account', false, '2026-06-01', 'DROPPED', null),
   c('c5', 'pa-sales', 'I will train Kwame on quotes', true, '2026-09-28', 'UNKNOWN', null),
-  c('c6', 'pa-supply', 'I will chase the freezer delivery', true, '2026-06-10', 'DONE', '2026-06-20'),
+  c('c6', 'pa-supply', 'I will chase the freezer delivery', true, '2026-06-10', 'DONE', '2026-06-20T10:04:31.000Z'),
   c('c7', 'pa-sales', 'Pasted from the plan', false, '2026-04-06', 'DONE', '2026-04-08', [], 'PASTE'),
 ];
 const waits = [
