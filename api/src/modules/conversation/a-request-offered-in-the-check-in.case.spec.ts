@@ -205,7 +205,7 @@ describe('a yes to an offer never closes the check-in (B12)', () => {
   it('is asked before the close is judged, so the reply the model wrote as a goodbye cannot close it', () => {
     const src = withoutComments(readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8'));
     // Changed 3 November 2026 (no forced close): no count signals the close any more; a yes to an offer still comes first and still cannot close it.
-    expect(src).toContain('const signalled = !theyAskedUs && !answeringAnOffer && (hadCloseMarker || theyAreLeaving || this.closesInOtherWords(reply, message))');
+    expect(src).toContain('const signalled = oneCall ? theyAreLeaving : !theyAskedUs && !answeringAnOffer && (hadCloseMarker || theyAreLeaving || this.closesInOtherWords(reply, message))');
   });
 });
 

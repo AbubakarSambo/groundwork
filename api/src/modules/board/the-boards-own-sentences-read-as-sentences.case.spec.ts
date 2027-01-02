@@ -145,7 +145,7 @@ describe('the lead reads the board in sentences', () => {
     const tile = b.quickRead.find((t: any) => t.label === 'Blockers');
     /* Changed 23 December 2026 (one-source plan, step 1): the tile reads the same waits as the top line, so it is the top line's sentence
        (theBlockersTileIsTheTopLine), where it used to say its own from a second read of the waits. */
-    expect(tile.says).toMatch(/^One thing is in the way\. Aisha Otieno has been waiting for the approval for Machakos's second tranche since \d+ \w+\.$/);
+    expect(tile.says).toMatch(/^One thing is in the way\. Aisha Otieno has been waiting for the approval for Machakos's second tranche\. Aisha Otieno said so on \d+ \w+\.$/);
     expect(tile.says).toBe(b.howItIsGoing.glance.inTheWay.says);
   });
 });

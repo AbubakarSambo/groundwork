@@ -34,11 +34,11 @@ describe('session 1, closed, as each reader is sent it', () => {
   it('Rukia, who runs it and checks in, reads her own note, her probe list and the inferences of session 1 only', async () => {
     const { r, respond } = await sessionAs('u-rukia', 1);
     expect(r.coaching.whyItMatters).toBe('This is check-in 1 of 12 of this work. Nothing repeats yet, which is normal this early. What decides whether the later check-ins are worth anything is what you can point at.');
-    expect(r.coaching.beforeNextTime).toEqual(['Baraka Mwangi has been waiting on you for SESSION-ONE-WAIT a decision on the discount since 24 September. Either do it, or give a date you can do it by.']);
+    expect(r.coaching.beforeNextTime).toEqual(['Baraka Mwangi has been waiting on you for SESSION-ONE-WAIT a decision on the discount. Baraka Mwangi said so on 24 September. Either do it, or give a date you can do it by.']);
     expect(r.probes.map((p: any) => p.who)).toEqual(['Amani Wekesa', 'Baraka Mwangi', 'Neema Achieng']);
     expect(r.probes.find((p: any) => p.who === 'Baraka Mwangi').probe).toEqual([
       /* The wait is on Rukia, who reads it, so it is hers to answer, not Baraka's to raise higher (item 21). */
-      'Baraka Mwangi has been waiting on you for SESSION-ONE-WAIT a decision on the discount since 24 September. Give Baraka Mwangi an answer, or say when you will.',
+      'Baraka Mwangi has been waiting on you for SESSION-ONE-WAIT a decision on the discount. Baraka Mwangi said so on 24 September. Give Baraka Mwangi an answer, or say when you will.',
     ]);
     /* Everybody answered session 1, so nobody is said not to have. */
     expect(JSON.stringify(r.probes)).not.toMatch(/has not answered this session/);
@@ -67,7 +67,7 @@ describe('session 1, closed, as each reader is sent it', () => {
     const { r } = await sessionAs('u-grace', 1);
     expect(r).not.toHaveProperty('coaching');
     /* An open wait is said in the same words on every row (aWaitInWords, 5d23b9a1e). */
-    expect(r.probes.find((p: any) => p.who === 'Baraka Mwangi').probe[0]).toMatch(/^Baraka Mwangi has been waiting on Rukia Otieno for SESSION-ONE-WAIT a decision on the discount since 24 September/);
+    expect(r.probes.find((p: any) => p.who === 'Baraka Mwangi').probe[0]).toMatch(/^Baraka Mwangi has been waiting on Rukia Otieno for SESSION-ONE-WAIT a decision on the discount\. Baraka Mwangi said so on 24 September/);
     expect(r.inferences.map((i: any) => i.text)).toEqual(['SESSION-ONE-INFERENCE Nobody has priced the cookers yet.']);
     expect(everyString({ p: r.probes, i: r.inferences }).filter((s) => LATER.test(s))).toEqual([]);
   });
@@ -77,7 +77,7 @@ describe('session 2, the one the report holds now, reads as the working copy doe
   it('Rukia reads session 2\'s note, probes and inferences', async () => {
     const { r } = await sessionAs('u-rukia', 2);
     expect(r.coaching.whyItMatters).toMatch(/^This is check-in 2 of 12 of this work\./);
-    expect(r.coaching.beforeNextTime).toEqual(['Amani Wekesa has been waiting on you for SESSION-TWO-WAIT the price list since 29 September. Either do it, or give a date you can do it by.']);
+    expect(r.coaching.beforeNextTime).toEqual(['Amani Wekesa has been waiting on you for SESSION-TWO-WAIT the price list. Amani Wekesa said so on 29 September. Either do it, or give a date you can do it by.']);
     expect(r.inferences.map((i: any) => i.text)).toEqual(['SESSION-TWO-INFERENCE The Tuskys order slipped because of the price list.']);
   });
 

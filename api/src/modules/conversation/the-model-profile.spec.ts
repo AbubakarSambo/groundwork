@@ -40,6 +40,13 @@ describe('the model profile', () => {
     expect(neon.room.aReading).toBeGreaterThanOrEqual(32_768);
   });
 
+  it('gemini-3.8-flash: the global region, the lowest level whatever budget a call names, and a person talks to it too', () => {
+    const flash = theModelProfile('gemini-3.8-flash');
+    expect(flash).toMatchObject({ region: 'global', thinking: 'level', aPersonTalksTo: 'gemini-3.8-flash' });
+    for (const budget of [0, 512, 2048]) expect(thinkingFor('gemini-3.8-flash', budget)).toEqual({ thinkingLevel: 'LOW' });
+    expect(aService('gemini-3.8-flash').modelsInUse()).toEqual({ conversation: 'gemini-3.8-flash', reports: 'gemini-3.8-flash' });
+  });
+
   it('gemini-2.5-pro keeps what it ran with: us-central1, a token budget, a cache, and flash for a person with no thinking on a turn', () => {
     const pro = theModelProfile('gemini-2.5-pro');
     expect(pro.region).toBe('us-central1');

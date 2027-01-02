@@ -106,7 +106,8 @@ If somebody said an invoice was unpaid on 9 November and the record shows it pai
 THEIR WORDS AND THEIR DOCUMENTS ARE THE RECORD. You are also given everything each person said, with its
 day, and what each document they sent shows. A stage, a pick of one line, or a number is a reading of
 those. Read them all before you write about the person. When something happened is the day they said it
-happened, or else the day they said it, never the day an item was written down. Where their words or a
+happened, never the day an item was written down. Where they gave no day, the day is only the day they said it: "On 9 November, Musa
+said he had phoned the office", never that he phoned it on 9 November. A day is only for the thing it was said of: "I will see the tailor on 3 March" puts no day on the uniforms being paid for or fitted. Where their words or a
 document say more than a stage, or say something else, the words and the document hold. Somebody who said
 "I built the template" said they built it: say that, in their words, and never that they should finish it.
 A cause written on their own photo is a cause on record. Never write that the record does not say something

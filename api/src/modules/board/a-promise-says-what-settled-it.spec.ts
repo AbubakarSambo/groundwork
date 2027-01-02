@@ -48,7 +48,7 @@ describe("Achieng's timesheet totals, settled by \"640 is the full week\"", () =
   it('Achieng reads in her work plan what settled it, and never "You said later that it was done."', () => {
     const [row] = theWorkPlan([THE_PROMISE as any], THE_TEAMS_SESSION, reader({ meId: ACHIENG, mayReadEveryone: true }));
     /* CHANGED (fix round 28, BA): the day it was done and the day the words were said are two days; with no settling line here, the words have none. */
-    expect(row.says).toContain(`It was done on Saturday 16 January, as you said, "${HER_WORDS}"`);
+    expect(row.says).toContain(`It was done, as you said on Saturday 16 January, "${HER_WORDS}"`);
     expect(row.says).not.toContain('said later that it was done');
   });
 
@@ -59,7 +59,7 @@ describe("Achieng's timesheet totals, settled by \"640 is the full week\"", () =
 
   it('What to do is written from the same sentence the work plan says', () => {
     const settled = whatSettledIt('Achieng Oduya', 'done', HER_WORDS, SETTLED_AT);
-    expect(settled).toBe(`It was done on Saturday 16 January, as Achieng Oduya said, "${HER_WORDS}"`);
+    expect(settled).toBe(`It was done, as Achieng Oduya said on Saturday 16 January, "${HER_WORDS}"`);
     const material = theRoom([{ who: 'Achieng Oduya', isLead: true, role: null, finding: null, patterns: [], openCommitments: [{ clause: 'have the timesheet totals', when: 'by Friday', settled }] } as any], [], 10);
     expect(material).toContain(`said they would have the timesheet totals, and the time they gave was "by Friday". ${settled}`);
     expect(material).not.toContain('timesheet totals, and the time they gave was "by Friday". Nobody has closed it.');

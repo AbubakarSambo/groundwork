@@ -210,6 +210,18 @@ describe('extract() when the line hangs or drops', () => {
     expect(generateContent).toHaveBeenCalledTimes(2);
   });
 
+  /* One line of a report took 272 seconds to be written again, and the lead's report was not there (1 January 2027). */
+  it('a read not worth a long wait is let go at the answer wait, and not asked again', async () => {
+    jest.useFakeTimers();
+    const svc = new AnthropicService({ get: () => undefined } as any);
+    const generateContent = jest.fn(() => new Promise(() => undefined));
+    (svc as any).client = { models: { generateContent } };
+    const read = svc.extract('sys', [{ role: 'user', content: 'hi' } as ChatTurn], tool, { notWorthALongWait: true }).then(() => 'answered', () => 'given up');
+    await jest.advanceTimersByTimeAsync((svc as any).reports.waits.anAnswer + 1);
+    await expect(read).resolves.toBe('given up');
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
   it('a background read that runs out is still not asked again (R9-12, report rewrites)', async () => {
     jest.useFakeTimers();
     const svc = new AnthropicService({ get: () => undefined } as any);

@@ -1,3 +1,4 @@
+import { theDayItEnded } from '../conversation/what-happened-to-what-they-said';
 import { theTargetsNow, thePromisesNow, EVERY_STATE_A_PROMISE_IS_IN } from '../board/where-each-thing-stands-now';
 import { monthsIn } from './a-review-falls-due';
 import { NOT_A_QUIET_CLOSE } from '../grounds/an-answer-includes-a-refusal';
@@ -198,7 +199,7 @@ export async function theRecordForAReview(
     lines.push({
       key: `commitment:${c.id}`, kind: 'commitment', groundId: c.ground.id, label: c.ground.label, words: words.slice(0, 400), wordForWord: !!c.saidWordForWord,
       whatItIs: String(c.whatItIs ?? '').trim() || null,
-      madeOn: day(c.createdAt), status: c.stood, saidAgain: c.again, settledOn: c.stood === 'DONE' || c.stood === 'NOT_DONE' ? (c.settledAt ? day(c.settledAt) : null) : null,
+      madeOn: day(c.createdAt), status: c.stood, saidAgain: c.again, settledOn: ((d) => (d ? day(d) : null))(c.stood === 'DONE' ? theDayItEnded(c.settledAt) : c.stood === 'NOT_DONE' ? c.settledAt : null),
     });
   }
 

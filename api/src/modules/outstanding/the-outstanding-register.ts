@@ -67,7 +67,7 @@ export interface TheRegisterRow {
   dueOn: Date | null;
   dueInferred: boolean;
   dependency: string | null;
-  /** The day a wait on somebody began, from the one owner (whenAWaitBegan): what "it has been waiting since" says. Null for anything that is not a wait. */
+  /** The day a wait on somebody began, where somebody said it: what "it has been waiting since" says. Null for anything that is not a wait. */
   waitingSince: Date | null;
   decision: { question: string; options: string[] } | null;
   sources: ASource[];
@@ -250,7 +250,7 @@ interface Raw {
   external: boolean;
   dependency: string | null;
   decision: { question: string; options: string[] } | null;
-  /** For a wait, the day it began (whenAWaitBegan). */
+  /** For a wait, the day it began, where somebody said it. */
   waitingSince?: Date | null;
   disputed?: boolean;
   flag?: TheFlagOnTheRecord;
@@ -328,7 +328,7 @@ export async function buildTheRegister(prisma: any, a: BuildArgs): Promise<TheRe
         sourceKind: 'dependency', sourceId: d.id, from: 'a check-in', text: `Get ${d.what}`,
         action: onWhom ? `Get ${d.what} from ${onWhom}.` : `Get ${d.what}.`, owner: ownerOf(d.fromParticipantId), workstream: labelOf.get(d.groundId) ?? null,
         whenSaid: null, dueGiven: null, state: d.status, settledBy: null, settledAt: null,
-        at: whenAWaitBegan(d) ?? new Date(0), waitingSince: whenAWaitBegan(d), updatedAt: d.updatedAt ?? d.createdAt ?? new Date(0), external: !d.onParticipantId, dependency: onWhom ? `Waiting on ${onWhom}` : 'Waiting on somebody outside', decision: null,
+        at: whenAWaitBegan(d) ?? new Date(0), waitingSince: d.waitingSince ?? null, updatedAt: d.updatedAt ?? d.createdAt ?? new Date(0), external: !d.onParticipantId, dependency: onWhom ? `Waiting on ${onWhom}` : 'Waiting on somebody outside', decision: null,
       });
     }
 

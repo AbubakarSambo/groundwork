@@ -146,7 +146,9 @@ export interface TheAccount {
   promises: { id: string; participantId: string | null; text: string; status: string; whenSaid: string | null; createdAt: Date; settledAt: Date | null; settledBy: string | null; /** Who said the words that settled it (fix round 27, Y); settledBy is how. */ settledByParticipantId?: string | null; theySaidIt: boolean; source: string; statedInSession: number | null; saidAgainIn: number[]; recordEntryId?: string | null; saidWordForWord?: boolean | null; whenSaidWordForWord?: boolean | null;
     /** The line that settled it, where their words did, and whether a file not taken back shows that line; `shown` when anything backs it:
         their own document, the colleague who received it, or that file. */
-    settlingLineId: string | null; /** When the settling line was said, the day its words are given; null where no line of theirs settled it. */ settledWordsOn?: Date | null; settledWithAFile: boolean; shown: boolean; [more: string]: any }[];
+    settlingLineId: string | null; /** When the settling line was said, the day its words are given; null where no line of theirs settled it. */ settledWordsOn?: Date | null; settledWithAFile: boolean; shown: boolean;
+    /** What was last said of it while it is open, by anybody: the line kept on the promise (what-was-said-of-a-promise.ts). Null once that line is off the record. */
+    saidHappened?: ALineSaid | null; [more: string]: any }[];
   people: APersonsAccount[];
   checkIn: ACheckInsAccount;
   lines: ALineSaid[];
@@ -487,6 +489,7 @@ export async function theAccountOf(prisma: any, groundId: string, now: Date = ne
     /* Whole, with who said it: kept to the fields above, every promise read as set by the lead (D-02-R25-01). */
     promises: promiseRows.map(({ explicit, ...p }) => ({ ...p, id: String(p.id), participantId: p.participantId ?? null, text: String(p.text ?? ''), status: String(p.status), whenSaid: p.whenSaid ?? null, createdAt: new Date(p.createdAt), settledAt: p.settledAt ? new Date(p.settledAt) : null, settledBy: p.settledBy ?? null, theySaidIt: explicit !== false,
       settlingLineId: theSettlingLine(p)?.id ?? null, settledWordsOn: theSettlingLine(p)?.createdAt ?? null, settledWithAFile: !!theFileBehind(theSettlingLine(p)?.id),
+      saidHappened: String(p.status).toUpperCase() === 'UNKNOWN' ? lineOf.get(String(p.saidSinceEntryId)) ?? null : null,
       shown: p.settledBy === 'PROVEN' || p.settledBy === 'CONFIRMED' || !!theFileBehind(theSettlingLine(p)?.id) })),
   };
 }

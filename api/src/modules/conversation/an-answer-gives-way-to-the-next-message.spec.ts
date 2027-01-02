@@ -5,6 +5,7 @@ import { aCheckIn } from './__fixtures__/a-check-in-with-a-stand-in-model';
 describe('two messages to one check-in, from a door with no line of its own', () => {
   const made = () => {
     const s: any = Object.create(ConversationService.prototype);
+    s.openRoundReads = new Map(); s.readTheOpenRoundSoon = () => {};
     s.logger = { log: () => undefined, warn: () => undefined };
     s.prisma = { checkIn: { updateMany: async () => ({}), update: async () => ({}) } };
     s.aSessionUnderway = async (id: string) => ({ id, status: 'IN_PROGRESS' });

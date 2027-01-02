@@ -190,7 +190,7 @@ Key for the table. "Secret" means treat it like a password and never write it in
 | 44 | `OBJECTIVES_ENABLED` | Objectives and baseline per person. | api | Optional. | Off unless exactly `true`. | Off means the old behaviour. |
 | 45 | `POST_REPORT_GUIDE_ENABLED` | The "Before you talk to them" guide after a report (one extra Gemini call per person). | api | Optional. | Off unless exactly `true`. | **To confirm:** the example file shows `true` while the code default is off. |
 | 46 | `WORKSPACE_WEBHOOK_EXTRA_HOST` | An extra allowed host for Slack or Teams notices. | api | No. | None. | Ignored in production (the code returns nothing when `NODE_ENV` is production). |
-| 47 | `GW_LEAN_CONVERSATION` | The lean conversation proposal. **Must be off.** | api | No. | Off. | Never set it on a real database. The code only honours `1` when `NODE_ENV` is `development` and the database name starts `gw_sweep_`, so it is inert on a real database, but it must still not be set (decisions doc, cycle 12). |
+| 47 | `NEW_CONVERSATION_FOR` | Which organisations get the new conversation. It took the place of `GW_LEAN_CONVERSATION` on 2 January 2027. **Must not be set until the new conversation has passed its tests and has its yes.** | api | No. | Not set, which is nobody. | The ids of organisations with commas between them, or the one word `everyone`. It works on a real database, so setting it changes what people read. To go back, take it out and restart. |
 | 48 | `GROUNDWORK_MODEL_STAND_IN` | A fixed-question stand-in for the model, for local browser tests only. | api | No. | Off. | If set in production the API refuses to start. Only the value `fixed-questions` is accepted. |
 | 49 | `GW_WEBHOOK_ANSWERS_FIRST` | Test suites only: makes the WhatsApp webhook answer before the work is done. | api | No. | Unset. | Only changes behaviour inside the test suites. |
 | 50 | `MAIL_CATCHER_PORT` | Port of a local mail catcher for a test bed. | api | No. | `1025`. | Only used when mail is not sent for real. **The mail catcher must not exist in production**, and in production `EMAIL_SENDS_FOR_REAL=true` already stops this path. |
@@ -326,7 +326,7 @@ Sources: `docs/copy-audit-15-nov.md`, `docs/issues-next.md` (N47), `docs/whatsap
 
 `report_synthesis` is **unchanged** this cycle. The report writer's new note about periods (row 14) is added in code after whatever version is stored, so there is nothing to refresh for it.
 
-The lean conversation is not a stored row. It runs from the file only where `GW_LEAN_CONVERSATION=1` is set, and it must not be set on real databases. Nothing to refresh; check the setting is off (row 47). A new prompt key `memory.pick-the-books` is read through the prompt store by the librarian, but it is not in the start-up list, so the file's words run and there is nothing to refresh (**to confirm**: no stored row exists for it).
+The lean conversation is not a stored row. It runs from the file only for the organisations `NEW_CONVERSATION_FOR` names, and it must not be set until it has its yes. Nothing to refresh; check the setting is off (row 47). A new prompt key `memory.pick-the-books` is read through the prompt store by the librarian, but it is not in the start-up list, so the file's words run and there is nothing to refresh (**to confirm**: no stored row exists for it).
 
 **How, exactly.** Only a platform admin can do this.
 
@@ -346,7 +346,7 @@ Do not change any of these on the same day as the migrations. None of the decisi
 | **Plan and billing's new parts** | `release.planAndBillingNewParts` | Off until the trial is switched on, together with it. |
 | **Billing in test or live** | Stripe keys (rows 10 to 13) and `BILLING_ENABLED` | Production will not start without a Stripe key and webhook secret, and `BILLING_ENABLED=true`. The documents say Stripe stays in test mode until Hafsah says otherwise (`docs/deploy.md`, "Switching billing on at release"), and that it was proved only against a mock because no Stripe test key was on Hafsah's computer. Whether the production keys are test or live keys is **to confirm** with Hafsah; the add-on's Stripe prices are created in test mode only until she says. |
 | **Learning flags** | Code constants, not settings: `PROPOSE_PROMPT_CHANGES` (in `api/src/modules/learning/a-prompt-proposal.ts`) and `APPLY_LEARNED_WEIGHTS` (in `api/src/modules/learning/a-suggested-weight.ts`) | **Both are `false` in the combined code** (checked). They cannot be changed by a setting or an environment variable. Changing them is a code change that needs Hafsah (row M10: only after the 24 scenarios run with the weights and the scorer says nothing dropped). Leave them. |
-| **The lean conversation** | `GW_LEAN_CONVERSATION` | Must be off (row 47). |
+| **The new conversation** | `NEW_CONVERSATION_FOR` | Must not be set yet (row 47). |
 | **Context** | `CONTEXT_ENABLED` | Leave unset. Never `false`. |
 | **WhatsApp, platform switch** | `whatsapp_enabled` | Off unless somebody switched it on. Switch on only after Meta approves templates and a test message arrives. |
 | **WhatsApp, each organisation** | `organizations.whatsapp_add_on_on` | Off for every organisation unless an admin turned it on. |
@@ -508,7 +508,7 @@ These fail on the base commit too, or fail for reasons older than the new work, 
 3. What a production start refuses (nine conditions), and that `FRONTEND_URL` and `STRIPE_CALLBACK_URL` are required in production by a different check that is not in that list.
 4. `SETTINGS_ENCRYPTION_KEY`, `PUBLIC_API_URL`, `WHATSAPP_APPROVED_TEMPLATES`, `NODE_ENV` and `TRUST_PROXY_HOPS`, and Node 24.
 5. The three stored prompt rows to refresh, and how (section 4), and that two of them are not refreshed by a start.
-6. `GW_LEAN_CONVERSATION` must be off, and `GROUNDWORK_MODEL_STAND_IN` and `WHATSAPP_GRAPH_BASE_URL` must be unset.
+6. `NEW_CONVERSATION_FOR`, `GROUNDWORK_MODEL_STAND_IN` and `WHATSAPP_GRAPH_BASE_URL` must be unset.
 7. `PROPOSE_PROMPT_CHANGES` and `APPLY_LEARNED_WEIGHTS` are code constants, both `false`, not settings.
 8. The free trial is Hafsah's decision, not part of the deploy, and how it must be written (`onSince`).
 9. The 24 template names, which are approved, which need submitting, the withdrawn and the not-wired ones, and F34 and F35 (section 3).

@@ -37,6 +37,21 @@ describe('a line said in Chat reaches the promise it is about', () => {
     expect(followed).toBe(true);
   });
 
+  /* Mei's line answered a question about her promise, and read without it, it was about none of hers (2 January 2027). */
+  it('a line is read with the question it answered and what it was read to mean', async () => {
+    const tables: Record<string, any> = {
+      groundCommitment: { findMany: async () => [{ id: 'c-cal', participantId: 'p-mei', text: 'I will switch the calendar to load one month at a time', status: 'UNKNOWN', createdAt: new Date('2027-01-01T09:00:00Z'), saidSinceEntryId: null }] },
+      recordEntry: { findMany: async () => [{ id: 'l-cal', participantId: 'p-mei', checkInId: 'ci-2', text: 'The calendar page opens in two seconds now.', summary: 'The calendar loads one month at a time, and opens in two seconds.', createdAt: new Date('2027-01-02T09:00:00Z') }] },
+      conversationTurn: { findMany: async () => [
+        { checkInId: 'ci-2', role: 'AI', content: 'Did switching to load one month at a time happen?' }, { checkInId: 'ci-2', role: 'PERSON', content: 'The calendar page opens in two seconds now.' },
+      ] },
+    };
+    const prisma = new Proxy(tables, { get: (t, model: string) => t[model] ?? new Proxy({}, { get: (_x, method: string) => async () => (/^findMany|groupBy/.test(method) ? [] : null) }) }) as any;
+    const asked: string[] = [];
+    await new BoardListener(prisma, { extract: async (...a: any[]) => { asked.push(JSON.stringify(a)); return null; } } as any).readWhatWasSaidOfThePromises('g-1');
+    expect(asked.join(' ')).toContain('(answering: \\"Did switching to load one month at a time happen?\\") (read to mean: The calendar loads one month at a time, and opens in two seconds.)');
+  });
+
   it('the open promise carries the line said of it since, and a settled one does not', async () => {
     const tables: Record<string, any> = {
       groundCommitment: { findMany: async () => [

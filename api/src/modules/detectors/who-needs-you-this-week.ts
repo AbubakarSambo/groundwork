@@ -47,6 +47,8 @@ export interface Need {
    * A count of days from the moment of reading changes every time it is opened (request 117, part 9).
    */
   sinceSays?: string | null;
+  /** "Femi said so on 10 September.", where nobody gave the day a wait began (theDayInItsSentence). */
+  told?: string | null;
   /** The whole of it as one plain sentence, with the person's name and "you" for the reader. */
   sentence?: string;
   /** For a wait taken further: whether the reader runs the check-in it was said in. Decides what the group asks of them. */

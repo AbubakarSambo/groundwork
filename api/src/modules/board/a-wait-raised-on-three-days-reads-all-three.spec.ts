@@ -75,7 +75,7 @@ describe('a wait raised in check-ins on three days', () => {
     for (const me of ['p-grace', 'p-mercy', 'p-joseph']) {
       for (const kitOn of [true, false]) {
         const b = read(me, kitOn);
-        expect(b.raised?.says).toBe('This wait began on 12 October.');
+        expect(b.raised?.says).toBe(me === 'p-mercy' ? 'You told us on 12 October.' : 'Mercy told us on 12 October.');
         expect(JSON.stringify(b)).not.toMatch(/\b(?:once|twice|\d+ times)\b/i);
       }
     }
@@ -96,7 +96,7 @@ describe('a wait in a check-in that runs over two days is dated by when it was s
 
   it('a wait said only on day 2 reads day 2, not the day the check-in opened', () => {
     const b = asTheLead({ ...theWait, createdAt: AT[1], sourceCheckInId: ONE }, [dayOne, dayTwoSamples]);
-    expect(b.raised?.says).toBe('This wait began on 13 October.');
+    expect(b.raised?.says).toBe('Mercy told us on 13 October.');
   });
 
   it('a wait restated in a later check-in still reads the day it was first raised', () => {
@@ -104,6 +104,6 @@ describe('a wait in a check-in that runs over two days is dated by when it was s
       line('a', 'I need Joseph to bring me the samples he promised.', AT[0], 'ci-first'),
       line('c', 'The samples are still not here.', AT[2], 'ci-later'),
     ], ['ci-first', 'ci-later']);
-    expect(b.raised?.says).toBe('This wait began on 12 October.');
+    expect(b.raised?.says).toBe('Mercy told us on 12 October.');
   });
 });

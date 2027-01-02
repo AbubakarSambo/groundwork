@@ -228,7 +228,7 @@ describe('the quality pass of 18 October, as each reader reads the board', () =>
       });
       /* Changed 21 December 2026 (fix plan 15, U2b): how often a wait was raised has no source until a row knows the check-ins it was raised
          in, so the card says the day it was first raised, never a count. */
-      expect(x.raised.says).toMatch(/^This wait began on \d+ October\.$/);
+      expect(x.raised.says).toMatch(/^Mercy told us on \d+ October\.$/);
       /* What was tried, in a full sentence (Q4). */
       expect(x.tried).toBe('Mercy called Joseph on 13 October.');
       expect((mercy.blockers ?? []).find((b: any) => /samples/.test(String(b.name ?? ''))).tried).toBe('You called Joseph on 13 October.');
@@ -240,7 +240,7 @@ describe('the quality pass of 18 October, as each reader reads the board', () =>
     it('Grace reads the price card with the deal it affects, and her yes or no as what would clear it', () => {
       const x = card(grace, /4,500/);
       expect(x).toMatchObject({ on: 'You', holdingUp: 'Juja Hardware, 5 units, KES 22,500.', wouldClearIt: 'Your yes or no. Then Joseph calls Mr Kariuki back for a buying date.' });
-      expect(x.raised.says).toBe('This wait began on 14 October.');
+      expect(x.raised.says).toBe('Joseph told us on 14 October.');
     });
 
     it('Joseph reads the same, said to him', () => {

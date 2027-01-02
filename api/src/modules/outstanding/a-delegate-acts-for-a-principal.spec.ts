@@ -110,7 +110,7 @@ describe('what a delegate reads is what the principal could read, and never more
       /* Whose matters these are is said, so Amina is never answered as if they were hers. */
       expect(register).toContain('Ebele');
       expect(register).not.toMatch(/\bYou have it\b/);
-      expect(register).toContain('Get the ministry’s reply on the budget. Amina Yusuf has it, and it has been waiting on the ministry since Monday 2 November.');
+      expect(register).toContain('Get the ministry’s reply on the budget. Amina Yusuf has it, and it has been waiting on the ministry.');
       expect(register).toContain('Circulate the committee minutes.');
       expect(register).toContain('Chase the audit letter.');
       expect(said).toContain(register.split('\n').find((l) => l.trim())!.trim());

@@ -19,7 +19,7 @@ describe('a typed finish', () => {
   it('closes the round through the one close marker, with no question, only when it is short and the person has already said something', () => {
     const src = readFileSync(join(__dirname, 'conversation.service.ts'), 'utf8');
     expect(src).toContain("understood?.kind === 'finished' ? `Understood. ${SESSION_CLOSE_MARKER}`");
-    expect(src).toMatch(/\?\? \(await this\.aTypedFinish\(turns, message, whatTheyMeant\)/);
+    expect(src).toMatch(/\?\? \(oneCall \? null : await this\.aTypedFinish\(turns, message, whatTheyMeant\)/);
     expect(SESSION_CLOSE_MARKER).toBeTruthy();
   });
 

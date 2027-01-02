@@ -211,10 +211,10 @@ async function theWeek(door: 'whatsapp' | 'app', who: string): Promise<{ week: s
 
 const DOORS = ['app', 'whatsapp'] as const;
 
-const FEMI_RAISED = `- Femi Ade says they cannot go on without the signed delivery schedule for Westgate, and has been waiting on Miriam Njeri for it since 10 September, in the check-in ${SALES}. It was still open after 14 days, so Groundwork raised it on 24 September.`;
-const KEPT_RAISED = `- Femi Ade has been waiting on the Westgate landlord for the Westgate margin figures since 11 September, in the check-in ${KEPT}. It was still open after 14 days, so Groundwork raised it on 25 September.`;
-const JUMA_RAISED = `- Juma Otieno has been waiting on the finance office for the approved budget for the Karen shop since 12 September, in the check-in ${SALES}. They have said they took it higher.`;
-const MIRIAM_RAISED = `- Miriam Njeri has been waiting on Tom Mwangi for the handover notes for the Gigiri account since 16 September, in the check-in ${PIP}. It was still open after 14 days, so Groundwork raised it on 30 September.`;
+const FEMI_RAISED = `- Femi Ade says they cannot go on without the signed delivery schedule for Westgate, and has been waiting on Miriam Njeri for it, in the check-in ${SALES}. Femi Ade said so on 10 September. It was still open after 14 days, so Groundwork raised it on 24 September.`;
+const KEPT_RAISED = `- Femi Ade has been waiting on the Westgate landlord for the Westgate margin figures, in the check-in ${KEPT}. Femi Ade said so on 11 September. It was still open after 14 days, so Groundwork raised it on 25 September.`;
+const JUMA_RAISED = `- Juma Otieno has been waiting on the finance office for the approved budget for the Karen shop, in the check-in ${SALES}. Juma Otieno said so on 12 September. They have said they took it higher.`;
+const MIRIAM_RAISED = `- Miriam Njeri has been waiting on Tom Mwangi for the handover notes for the Gigiri account, in the check-in ${PIP}. Miriam Njeri said so on 16 September. It was still open after 14 days, so Groundwork raised it on 30 September.`;
 
 function plainLines(text: string): string[] {
   return text.split('\n').map((l) => l.replace(/^- /, '').trim()).filter(Boolean)
@@ -229,7 +229,7 @@ describe('Wairimu, who runs every check-in here', () => {
     const { week } = await theWeek('app', 'wairimu');
     expect(week).toBe([
       WHAT_IT_ASKS.WAITING_ON_YOU,
-      '- Femi Ade has been waiting on you for the new price list for Kilimani since 20 September.',
+      '- Femi Ade has been waiting on you for the new price list for Kilimani. Femi Ade said so on 20 September.',
       '',
       WHAT_IT_ASKS.STUCK_AND_RAISED,
       FEMI_RAISED,
@@ -244,7 +244,7 @@ describe('Wairimu, who runs every check-in here', () => {
     await wa.ask('whatsapp', 'wairimu', 'where am I needed');
     expect(wa.block('WHERE YOU ARE NEEDED THIS WEEK')).toBe([
       WHAT_IT_ASKS.WAITING_ON_YOU,
-      '- Femi Ade has been waiting on you for the new price list for Kilimani since 20 September.',
+      '- Femi Ade has been waiting on you for the new price list for Kilimani. Femi Ade said so on 20 September.',
       '',
       WHAT_IT_ASKS.STUCK_AND_RAISED,
       FEMI_RAISED,
@@ -258,13 +258,13 @@ describe('Wairimu, who runs every check-in here', () => {
     for (const door of DOORS) {
       const b = aBaridi();
       const said = await b.ask(door, 'wairimu', 'what should I do next');
-      expect(b.block('WHERE YOU ARE NEEDED THIS WEEK')?.split('\n').slice(0, 2)).toEqual([WHAT_IT_ASKS.WAITING_ON_YOU, '- Femi Ade has been waiting on you for the new price list for Kilimani since 20 September.']);
-      expect(said.split('\n')[0]).toBe('Femi Ade has been waiting on you for the new price list for Kilimani since 20 September.');
+      expect(b.block('WHERE YOU ARE NEEDED THIS WEEK')?.split('\n').slice(0, 2)).toEqual([WHAT_IT_ASKS.WAITING_ON_YOU, '- Femi Ade has been waiting on you for the new price list for Kilimani. Femi Ade said so on 20 September.']);
+      expect(said.split('\n')[0]).toBe('Femi Ade has been waiting on you for the new price list for Kilimani. Femi Ade said so on 20 September.');
     }
   });
 });
 
-const WESTGATE_RAISED_TO_A_STRANGER = `- Somebody in ${KEPT} has been waiting on the Westgate landlord for the Westgate margin figures since 11 September. It was still open after 14 days, so Groundwork raised it on 25 September.`;
+const WESTGATE_RAISED_TO_A_STRANGER = `- Somebody in ${KEPT} has been waiting on the Westgate landlord for the Westgate margin figures. Somebody in ${KEPT} said so on 11 September. It was still open after 14 days, so Groundwork raised it on 25 September.`;
 const HEADING_FOR_OTHERS = STUCK_AND_RAISED_FOR_SOMEBODY_WHO_DOES_NOT_RUN_IT;
 
 describe('Miriam, the person waited on and a colleague in the sales check-in', () => {
@@ -272,7 +272,7 @@ describe('Miriam, the person waited on and a colleague in the sales check-in', (
     const app = await theWeek('app', 'miriam');
     expect(app.week).toBe([
       WHAT_IT_ASKS.WAITING_ON_YOU,
-      '- Femi Ade has been waiting on you for the signed delivery schedule for Westgate since 10 September.',
+      '- Femi Ade has been waiting on you for the signed delivery schedule for Westgate. Femi Ade said so on 10 September.',
       '',
       HEADING_FOR_OTHERS,
       WESTGATE_RAISED_TO_A_STRANGER,
@@ -284,7 +284,7 @@ describe('Miriam, the person waited on and a colleague in the sales check-in', (
     const phone = await theWeek('whatsapp', 'miriam');
     expect(phone.week).toBe([
       WHAT_IT_ASKS.WAITING_ON_YOU,
-      '- Femi Ade has been waiting on you for the signed delivery schedule for Westgate since 10 September.',
+      '- Femi Ade has been waiting on you for the signed delivery schedule for Westgate. Femi Ade said so on 10 September.',
       '',
       HEADING_FOR_OTHERS,
       JUMA_RAISED,
@@ -298,14 +298,14 @@ describe('Tom, the person a performance plan is about', () => {
       const { week, said, all } = await theWeek(door, 'tom');
       expect(week).toContain([
         WHAT_IT_ASKS.WAITING_ON_YOU,
-        `- Somebody in ${PIP} has been waiting on you for the handover notes for the Gigiri account since 16 September.`,
+        `- Somebody in ${PIP} has been waiting on you for the handover notes for the Gigiri account. Somebody in ${PIP} said so on 16 September.`,
       ].join('\n'));
       expect(week).toContain(HEADING_FOR_OTHERS);
-      expect(week).toContain(`- Somebody in ${SALES} says they cannot go on without the signed delivery schedule for Westgate, and has been waiting for it since 10 September. It was still open after 14 days, so Groundwork raised it on 24 September.`);
+      expect(week).toContain(`- Somebody in ${SALES} says they cannot go on without the signed delivery schedule for Westgate, and has been waiting for it. Somebody in ${SALES} said so on 10 September. It was still open after 14 days, so Groundwork raised it on 24 September.`);
       /* CHANGED 23 December 2026 (D-12-R24-02): this pinned Juma's wait, which only Juma says he took higher, as read by Tom, who is not in
          the sales check-in. Decision 93, row 2, opened what Groundwork raised; a wait only the person raised stays with its check-in. */
       expect(all).not.toMatch(/Karen shop|finance office/);
-      expect(said).toContain(`Somebody in ${PIP} has been waiting on you for the handover notes for the Gigiri account since 16 September.`);
+      expect(said).toContain(`Somebody in ${PIP} has been waiting on you for the handover notes for the Gigiri account. Somebody in ${PIP} said so on 16 September.`);
       /* Nobody's name, anywhere he reads or the model is given. */
       expect(all).not.toMatch(/Miriam|Njeri|Femi|Juma/);
     }
@@ -318,7 +318,7 @@ describe('Femi, whose own waits were taken further', () => {
       const { week, said } = await theWeek(door, 'femi');
       expect(week).toBe([HEADING_FOR_OTHERS, JUMA_RAISED].join('\n'));
       /* The stand-in's lead is the block's first line, kept whole, every sentence of it (D-047: the lead was cut to its first sentence). */
-      expect(said).toBe(`Juma Otieno has been waiting on the finance office for the approved budget for the Karen shop since 12 September, in the check-in ${SALES}. They have said they took it higher.`);
+      expect(said).toBe(`Juma Otieno has been waiting on the finance office for the approved budget for the Karen shop, in the check-in ${SALES}. Juma Otieno said so on 12 September. They have said they took it higher.`);
       expect(week).not.toMatch(/Westgate margin|signed delivery|Gigiri/);
     }
   });
@@ -346,7 +346,7 @@ describe('George, a member who is only in another check-in (retest 24, D-12-R24-
       /* Juma's wait on the finance office: said in the sales check-in, raised only by Juma's own words. */
       expect(all).not.toMatch(/Karen shop|finance office|Juma/);
       /* What Groundwork raised reaches everybody who asks (decision 93, row 2), with nobody in it named to him. */
-      expect(week).toContain(`- Somebody in ${SALES} says they cannot go on without the signed delivery schedule for Westgate, and has been waiting for it since 10 September. It was still open after 14 days, so Groundwork raised it on 24 September.`);
+      expect(week).toContain(`- Somebody in ${SALES} says they cannot go on without the signed delivery schedule for Westgate, and has been waiting for it. Somebody in ${SALES} said so on 10 September. It was still open after 14 days, so Groundwork raised it on 24 September.`);
       expect(all).not.toMatch(/Femi|Miriam|Njeri|Gigiri/);
     }
   });

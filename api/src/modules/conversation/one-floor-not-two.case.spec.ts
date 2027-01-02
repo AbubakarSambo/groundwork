@@ -45,7 +45,7 @@ describe('no floor of answers, anywhere', () => {
    */
   it('somebody who asked to finish is let out first', () => {
     const mayClose = SRC.slice(SRC.indexOf('private async mayClose('), SRC.indexOf('private closesInOtherWords('));
-    const out = mayClose.indexOf('askedToFinish(personSaid)) return { ready: !nothingRealWasSaid(personSaid) };');
+    const out = mayClose.indexOf('askedToFinish(personSaid))) return { ready: !nothingRealWasSaid(personSaid) };');
     expect(out).toBeGreaterThan(-1);
     expect(out).toBeLessThan(mayClose.indexOf('almostNothingHereYet('));
   });

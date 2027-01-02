@@ -103,7 +103,7 @@ export function theAccountForThisReader(a: TheAccount, reader: AnAccountsReader)
   return {
     ...a,
     targets, items, lines, people,
-    promises: a.promises.filter((p) => inIt(p.participantId)),
+    promises: a.promises.filter((p) => inIt(p.participantId)).map((p) => (byDuty || !mayReadALine(p.saidHappened) ? { ...p, saidHappened: null } : p)),
     documents: a.documents.filter((d) => inIt(d.participantId)).map((d) => (mayReadWhatAFileShows(reader, d.participantId) ? d : { ...d, shows: null })),
     checkIn: {
       ...a.checkIn,

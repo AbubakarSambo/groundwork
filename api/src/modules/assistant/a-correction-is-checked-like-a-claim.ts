@@ -16,6 +16,7 @@
  * fixed stays fixed"). It could close one promise, one line or one wait, the one the check named, so a disagreement it settled was said
  * again and an item it showed done stayed waiting. It now names every promise, line, wait and item it settles, and each is written.
  */
+import { theDayInItsSentence } from '../grounds/when-a-wait-began';
 import { theDayTheReadingGave } from '../conversation/what-happened-to-what-they-said';
 import { A_REMARK_ABOUT_A_PERSON, A_FACT_ABOUT_THE_WORK } from '../conversation/the-assessment';
 
@@ -38,7 +39,9 @@ export interface AWaitOfTheirs {
   onYou: boolean;
   what: string;
   checkIn: string;
-  since: string;
+  /** The day it began, or the day it was said where nobody gave one (theDayOfAWait). */
+  since?: string | null;
+  saidOn?: string | null;
   /** The day it ended, said; '' where it ended on a day not kept; null while it is still open. */
   endedOn?: string | null;
 }
@@ -52,9 +55,10 @@ export interface AWaitOfTheirs {
  */
 export function aWaitSaid(w: AWaitOfTheirs): string {
   const where = w.checkIn.trim() ? `, in the ${w.checkIn.trim().replace(/^the\s+/i, '').replace(/\s+check-?in$/i, '')} check-in` : '';
-  if (w.endedOn == null) return w.onYou ? `Somebody has been waiting on you for ${w.what} since ${w.since}${where}.` : `You have been waiting for ${w.what} since ${w.since}${where}.`;
+  const { since, told } = theDayInItsSentence(w, w.onYou ? 'They' : 'You');
+  if (w.endedOn == null) return `${w.onYou ? `Somebody has been waiting on you for ${w.what}` : `You have been waiting for ${w.what}`}${since}${where}.${told}`;
   const until = w.endedOn ? ` until ${w.endedOn}` : '';
-  return `${w.onYou ? `Somebody waited on you for ${w.what}` : `You waited for ${w.what}`} from ${w.since}${until}${where}. That wait has ended.`;
+  return `${w.onYou ? `Somebody waited on you for ${w.what}` : `You waited for ${w.what}`}${w.since ? ` from ${w.since}` : ''}${until}${where}.${told} That wait has ended.`;
 }
 /** What they told Groundwork in Ask before this message, newest first: their own words, read only for them. */
 export interface WhatTheyToldAskBefore { on: string; says: string }

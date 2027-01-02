@@ -15,7 +15,7 @@ const anAccount = (o: { promises?: any[]; lines?: any[] } = {}) => theFingerprin
  * carries the promise's end, and a promise that ends after the report was written makes the report due to be written again.
  */
 const LINE = { id: 'l-tell', text: "I'll tell her myself." };
-const SETTLED = new Date('2027-01-16T13:46:02Z');
+const SETTLED = new Date('2027-01-16T12:00:00Z');
 
 describe('a promise that has ended reaches the report with its end (D-02-R14-07)', () => {
   it('the line of a promise done says so, with the day, for the synthesis to read', () => {
@@ -27,6 +27,9 @@ describe('a promise that has ended reaches the report with its end (D-02-R14-07)
   it('a promise not done says that, and an open promise or another line is read as it was', () => {
     expect(withHowItsPromiseEnded<typeof LINE>([{ recordEntryId: 'l-tell', status: 'NOT_DONE', settledAt: SETTLED }])(LINE).text)
       .toBe("I'll tell her myself. [This promise was settled as not done on 16 January 2027.]");
+    /* Where nobody gave the day, the day it was told is not said as the day it was done (2 January 2027). */
+    expect(withHowItsPromiseEnded<typeof LINE>([{ recordEntryId: 'l-tell', status: 'DONE', settledAt: new Date('2027-01-16T05:07:30Z') }])(LINE).text)
+      .toBe("I'll tell her myself. [This promise has since been done, so it is no longer owed.]");
     expect(withHowItsPromiseEnded<typeof LINE>([{ recordEntryId: 'l-tell', status: 'UNKNOWN', settledAt: null }])(LINE)).toBe(LINE);
     expect(withHowItsPromiseEnded<typeof LINE>([{ recordEntryId: 'l-other', status: 'DONE', settledAt: SETTLED }])(LINE)).toBe(LINE);
   });

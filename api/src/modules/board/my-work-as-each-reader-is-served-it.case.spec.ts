@@ -216,13 +216,13 @@ describe('My work, as each reader is served it', () => {
     ]);
     expect(page.focus).toEqual({ line: 'Book the next step, with a day, before you finish each piece of work.', why: '3 of your 5 open deals have no next step with a day.' });
     expect(page.toDo.othersNeed).toEqual([
-      { id: 'w-joseph', text: 'Joseph is waiting on you for the Kiambu route notes.', when: 'Since 14 October' },
+      { id: 'w-joseph', text: 'Joseph is waiting on you for the Kiambu route notes.', when: 'Said on 14 October' },
       { id: 'w-grace', text: 'Grace is waiting on you for the name of who decides at Ruiru Academy.', when: 'By Monday' },
     ]);
     expect(page.toDo.own.map((t) => [t.text, t.when, t.done, t.late])).toEqual([
       ['Book a follow-up with Westgate Deli', 'It was due on 16 October.', false, true],
       ['Send Mama Mboga Mart the quote, with a photo', 'Today', false, false],
-      ['Visit Greenfield to take the order', 'Done on 13 October.', true, false],
+      ['Visit Greenfield to take the order', 'Marked done on 13 October.', true, false],
     ]);
     expect(page.achieved.items).toEqual([
       { text: 'Greenfield Hardware was won, for KES 112,500.', proof: 'A signed order' },

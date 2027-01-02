@@ -310,6 +310,8 @@ describe('"Start" and "Not now", typed or tapped', () => {
     await h.service.handle('org-1', tapped('Start'), 'ours');
     expect(h.conversation.open).toHaveBeenCalledWith('ci-1', 'u-1', undefined); // no answer written for them: "Start" is not an answer
     expect(h.conversation.sendMessage).not.toHaveBeenCalled();
+    /* Nothing in it to read, so the model is not waited for. */
+    expect(h.assistant.whatTheMessageIs).not.toHaveBeenCalled();
     /* The header is one plain sentence, not a label (the 21 December demo run, F1.8). */
     expect(h.said[0]).toBe('This is the first session of your check-in for "the sales team".\n\nWhat moved since last time?');
   });

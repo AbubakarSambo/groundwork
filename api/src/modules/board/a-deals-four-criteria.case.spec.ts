@@ -86,6 +86,36 @@ describe('filing: the deal-reading step files the four criteria on the deal, wit
     expect(updated[0].data.fields.Need).toBe('5 units');
   });
 
+  /* Femi said two facilities were paid out, and then twice that they had not been submitted. Both stayed Won, so he was asked for the payment records
+     again, and the lead read "won, as Femi last said" (1 January 2027). */
+  it('whoever\'s deal it is can take back the stage they gave, both are kept with their days, and a remark, somebody else or a payment on file moves nothing', async () => {
+    const femis = async (o: { text?: string; by?: string; stageToo?: boolean; payment?: boolean }) => {
+      const updated: any[] = [];
+      const prisma: any = {
+        ground: { findUnique: jest.fn(async () => ({ kindOfWork: 'sales team', workStages: null, participants: [] })) },
+        recordEntry: { findMany: jest.fn(async () => [{ id: 'e2', participantId: o.by ?? 'p-femi', text: o.text ?? "I have not submitted Mama Tolu's Provisions to credit yet. It is still with the customer.", createdAt: new Date('2027-01-02T15:00:00Z') }]) },
+        workItem: {
+          findMany: jest.fn(async () => [{ id: 'w-tolu', kind: 'deal', name: "Mama Tolu's Provisions", stage: 'Won', ownerParticipantId: 'p-femi', sourceEntryId: null, createdAt: new Date('2027-01-01T15:00:00Z'), fields: { _stages: [{ stage: 'Won', on: '2027-01-01T15:00:00.000Z', by: 'check-in', from: 'e1' }] } }]),
+          create: jest.fn(), update: jest.fn(async (a: any) => { updated.push(a); return a; }),
+        },
+        itemEvidence: { findMany: jest.fn(async () => (o.payment ? [{ id: 'f1', workItemId: 'w-tolu', countsAs: 'A payment', createdAt: new Date() }] : [])) },
+        groundObjective: { findMany: jest.fn(async () => []) },
+      };
+      const anthropic: any = { extract: jest.fn(async () => ({ records: [{ lineId: 'e2', kind: 'deal', name: "Mama Tolu's Provisions", sameAs: 'w-tolu', stage: 'Contacted' }], noLongerSaid: o.stageToo === false ? [] : [{ id: 'w-tolu', labels: [], stageToo: true }] })) };
+      await new BoardListener(prisma, anthropic).onCheckInCompleted({ checkInId: 'c2', groundId: 'g-1', participantId: o.by ?? 'p-femi', sessionNumber: 2 });
+      return updated.map((u) => u.data).filter((d) => d.stage && d.stage !== 'Won');
+    };
+    const [back] = await femis({});
+    expect(back.stage).toBe('Contacted');
+    expect(back.fields._stages).toEqual([
+      { stage: 'Won', on: '2027-01-01T15:00:00.000Z', by: 'check-in', from: 'e1' },
+      { stage: 'Contacted', on: '2027-01-02T15:00:00.000Z', by: 'check-in', from: 'e2', tookBack: true },
+    ]);
+    expect(await femis({ text: "Mama Tolu's Provisions is still gathering some papers.", stageToo: false })).toEqual([]);
+    expect(await femis({ by: 'p-ngozi' })).toEqual([]);
+    expect(await femis({ payment: true })).toEqual([]);
+  });
+
   it('a criterion said again in the same words keeps the session that first said it', () => {
     const before = { Need: 'samples first', [CRITERIA_SAID]: { Need: { checkInId: 'c1', sessionNumber: 1, on: 'x' } } };
     expect((withTheCriteriaSaid(before, { ...before }, { checkInId: 'c4', sessionNumber: 4, on: new Date() }) as any)[CRITERIA_SAID].Need.checkInId).toBe('c1');

@@ -481,6 +481,54 @@ describe('a correction in the same conversation stamps the words it replaces, an
     expect(lines.filter((l) => !l.replaced).map((l) => [l.type, l.text])).toEqual([['PROGRESS', '16 applications went to credit on Tuesday.']]);
     expect(lines.filter((l) => l.replaced).map((l) => l.text)).toEqual([FIRST]);
   });
+  /* Every reading of the corrected words goes (2 January 2027): Nadia's "by 19 January" stood as a date of its own, and her sentence with it, after she had said the 22nd. */
+  it('a part of the corrected words, and a longer line that holds them, are replaced too, and what the correction keeps still stands', () => {
+    const line = (id: string, from: number, x: object) => ({ id, from: [from], whoMaySee: 'the people in this check-in', ...x });
+    const lines = theRecordLinesIn({
+      ...anAssessmentHolding(),
+      messages: [{ n: 1, turnId: 't1', where: 'check-in', at: null }, { n: 2, turnId: 't2', where: 'check-in', at: null }],
+      claims: [line('r1.claims.0', 1, { words: 'The refund screen is finished and Omar will test it by 19 January', proof: 'said' }), line('r1.claims.1', 1, { words: 'The refund screen is finished', proof: 'said' })],
+      dates: [line('r1.dates.0', 1, { words: 'by 19 January', when: '19 January' })],
+      corrections: [line('r1.corrections.0', 2, { words: 'no, by the 22nd', correctsWords: 'The refund screen is finished and Omar will test it by 19 January', shouldSay: 'The refund screen is finished and Omar will test it by 22 January.' })],
+    } as any, () => true);
+    expect(lines.filter((l) => !l.replaced && /19 January/.test(l.text))).toEqual([]);
+    expect(lines.filter((l) => l.replaced && /19 January/.test(l.text)).length).toBeGreaterThan(0);
+    expect(lines.filter((l) => !l.replaced).map((l) => l.text).join(' ')).toContain('The refund screen is finished');
+  });
+});
+
+describe('a correction that names only the wrong part of what they said', () => {
+  it('replaces every line of that message that holds it, and never the correction itself', () => {
+    const line = (id: string, from: number, x: object) => ({ id, from: [from], whoMaySee: 'the people in this check-in', ...x });
+    const lines = theRecordLinesIn({
+      ...anAssessmentHolding(),
+      messages: [{ n: 1, turnId: 't1', where: 'check-in', at: null }, { n: 2, turnId: 't2', where: 'check-in', at: null }],
+      claims: [line('r1.claims.0', 1, { words: 'the auditor needs the stock count back by 15 January', proof: 'said' }), line('r1.claims.1', 2, { words: 'The auditor needs the stock count by 22 January, not 15 January', proof: 'said' })],
+      corrections: [line('r1.corrections.0', 2, { words: 'by 22 January, not 15 January', correctsWords: '15 January', shouldSay: 'The auditor needs the stock count back by 22 January.' })],
+    } as any, () => true);
+    expect(lines.filter((l) => l.replaced).map((l) => l.text)).toEqual(['the auditor needs the stock count back by 15 January']);
+    expect(lines.filter((l) => !l.replaced).map((l) => l.text).join(' ')).toContain('22 January');
+  });
+
+  /* Two things due on one day, and one of them put right: the other is still true, and stays on the board and on their own list. */
+  const twoThingsOnOneDay = (correctsWords: string) => {
+    const line = (id: string, from: number, x: object) => ({ id, from: [from], whoMaySee: 'the people in this check-in', ...x });
+    return theRecordLinesIn({
+      ...anAssessmentHolding(),
+      messages: [{ n: 1, turnId: 't1', where: 'check-in', at: null }, { n: 2, turnId: 't2', where: 'check-in', at: null }],
+      claims: [line('r1.claims.0', 1, { words: 'The stock count is due on 15 January', proof: 'said' }), line('r1.claims.1', 1, { words: 'the auditor comes on 15 January', proof: 'said' })],
+      dates: [line('r1.dates.0', 1, { words: '15 January', when: '15 January' })],
+      corrections: [line('r1.corrections.0', 2, { words: 'Sorry, the count is due on the 22nd', correctsWords, shouldSay: 'The stock count is due on 22 January.' })],
+    } as any, () => true);
+  };
+  it('leaves another thing said with the same day alone, when the correction names the whole of what was wrong', () => {
+    const lines = twoThingsOnOneDay('The stock count is due on 15 January');
+    expect(lines.find((l) => /stock count is due on 15/.test(l.text))?.replaced).toBe(true);
+    expect(lines.find((l) => /auditor/.test(l.text))?.replaced).toBeUndefined();
+  });
+  it('leaves it alone when the correction names only the day, which does not say which of the two was wrong', () => {
+    expect(twoThingsOnOneDay('15 January').find((l) => /auditor/.test(l.text))?.replaced).toBeUndefined();
+  });
 });
 
 describe('ASSESSMENT_READY is said once, after the readers, on every path', () => {

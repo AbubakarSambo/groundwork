@@ -38,14 +38,14 @@ export interface ProbeInput {
   startedThisSession?: boolean;
   /** What they say they are waiting on. */
   /** `since`: the day it began, in words ("27 September"), said in place of a count of days (request 117, part 9). */
-  waitingOn: { what: string; who: string | null; daysOld: number; escalated: boolean; kind?: Kind | null; since?: string | null;
+  waitingOn: { what: string; who: string | null; daysOld: number; escalated: boolean; kind?: Kind | null; since?: string | null; saidOn?: string | null;
     /** What they said they did about it, as one full sentence in their words (whatTheyTriedInFull), only for a reader who may read their
         words; null otherwise, or where they did not say (D-315A). */
     tried?: string | null;
     /** Whether the record holds anything they said they did about it, read by this reader or not (D-03-R10-03). */
     saidWhatTheyDid?: boolean }[];
   /** What somebody else's record says they are waiting on from this person. */
-  holdingUp: { what: string; who: string | null; daysOld: number; kind?: Kind | null; since?: string | null }[];
+  holdingUp: { what: string; who: string | null; daysOld: number; kind?: Kind | null; since?: string | null; saidOn?: string | null }[];
   /** Anything concrete they put on record: a target, a number, an attached document. */
   concrete: string[];
   /** Of `concrete`, the ones stamped as the person's own words, word for word. Only those are quoted. */
@@ -66,6 +66,7 @@ export interface WhatToProbe {
   /** What the record shows they did about being stuck. Never whether it was enough. */
   triedToUnblock: string;
 }
+import { theDayInItsSentence } from '../grounds/when-a-wait-began';
 import { inWords } from '../../common/how-long-a-check-in-takes';
 import { WHAT_IT_MEANS, WHO_CAN_MOVE_IT, type Kind } from '../board/what-kind-of-thing-is-in-the-way';
 import { aThingInTheirOwnWords } from '../board/a-holder-in-their-own-words';
@@ -85,11 +86,12 @@ const howLong = (n: number) => (n <= 0 ? '' : n === 1 ? ' since yesterday' : ` f
  * days" where the board's row said "4 days", and both moved every time the page was opened. Where the caller
  * gives the day, the sentence says it; a caller that gives only a count keeps the count.
  */
-export const theOldestSince = (xs: { daysOld: number; since?: string | null }[]): string | null =>
-  [...xs].sort((a, b) => b.daysOld - a.daysOld)[0]?.since ?? null;
-const sinceOrHowLong = (xs: { daysOld: number; since?: string | null }[]): string => {
-  const since = theOldestSince(xs);
-  return since ? ` since ${since}` : howLong(Math.max(...xs.map((d) => d.daysOld)));
+type AWaitListed = { daysOld: number; since?: string | null; saidOn?: string | null };
+const theOldest = <T extends AWaitListed>(xs: T[]): T => [...xs].sort((a, b) => b.daysOld - a.daysOld)[0];
+/** Since when, or for how long where the caller gives no day, and the sentence after it where nobody said when it began. */
+const sinceOrHowLong = (xs: AWaitListed[], who: string): { since: string; told: string } => {
+  const said = theDayInItsSentence(theOldest(xs), who);
+  return said.since || said.told ? said : { since: howLong(Math.max(...xs.map((d) => d.daysOld))), told: '' };
 };
 
 /**
@@ -152,18 +154,18 @@ export function whatToProbe(i: ProbeInput): WhatToProbe {
   if (i.holdingUp.length) {
     const named = [...new Set(i.holdingUp.map((d) => d.who).filter(Boolean))] as string[];
     const who = named.length ? andList(named) : 'Somebody';
-    const oldest = Math.max(...i.holdingUp.map((d) => d.daysOld));
     const Who = `${who.charAt(0).toUpperCase()}${who.slice(1)}`;
     const many = named.length > 1 || /^you$/i.test(who);
     /* Each thing once: a wait recorded twice is one thing (item 18). */
     const items = andList([...new Map(i.holdingUp.map((d) => [theThing(d.what, false).toLowerCase(), theThing(d.what, false)] as const)).values()]);
-    const since = theOldestSince(i.holdingUp);
+    const { since, told } = sinceOrHowLong(i.holdingUp, Who);
+    const first = theOldest(i.holdingUp);
     probe.push(
-      !since
-        ? `${Who} ${many ? 'are' : 'is'} waiting on ${you ? 'you' : them}${howLong(oldest)} for ${items}. Ask what that is waiting on.`
+      !first.since && !first.saidOn
+        ? `${Who} ${many ? 'are' : 'is'} waiting on ${you ? 'you' : them}${since} for ${items}. Ask what that is waiting on.`
         : i.holdingUp.length === 1 && !many
-          ? `${Who} has been waiting on ${you ? 'you' : them} for ${items} since ${since}. Ask what that is waiting on.`
-          : `${Who} ${many ? 'are' : 'is'} waiting on ${you ? 'you' : them} for ${items}. The first of these waits began on ${since}. Ask what that is waiting on.`,
+          ? `${Who} has been waiting on ${you ? 'you' : them} for ${items}${since}.${told} Ask what that is waiting on.`
+          : `${Who} ${many ? 'are' : 'is'} waiting on ${you ? 'you' : them} for ${items}. The first of these ${first.since ? `waits began on ${first.since}` : `was said on ${first.saidOn}`}. Ask what that is waiting on.`,
     );
     const kind = whatKindOfThing(i.holdingUp);
     if (kind) probe.push(kind);
@@ -173,8 +175,9 @@ export function whatToProbe(i: ProbeInput): WhatToProbe {
     const escalated = i.waitingOn.filter((d) => d.escalated);
     const notYet = i.waitingOn.filter((d) => !d.escalated);
     if (escalated.length) {
+      const { since, told } = sinceOrHowLong(escalated, He);
       probe.push(
-        `${He} ${has} been waiting for ${andList(escalated.map((d) => theThing(d.what, you)))}${sinceOrHowLong(escalated)}, and ${has} raised it higher. Ask what happened after that.`,
+        `${He} ${has} been waiting for ${andList(escalated.map((d) => theThing(d.what, you)))}${since}${told ? `.${told} ${He} ${has}` : `, and ${has}`} raised it higher. Ask what happened after that.`,
       );
     }
     /*
@@ -185,30 +188,29 @@ export function whatToProbe(i: ProbeInput): WhatToProbe {
      */
     const onTheReader = notYet.filter((d) => /^you$/i.test((d.who ?? '').trim()));
     if (onTheReader.length && !you) {
-      const since = theOldestSince(onTheReader);
+      const { since, told } = sinceOrHowLong(onTheReader, He);
       const things = andList([...new Map(onTheReader.map((d) => [theThing(d.what, false).toLowerCase(), theThing(d.what, false)] as const)).values()]);
-      probe.push(`${He} ${has} been waiting on you for ${things}${since ? ` since ${since}` : howLong(Math.max(...onTheReader.map((d) => d.daysOld)))}. Give ${them} an answer, or say when you will.`);
+      probe.push(`${He} ${has} been waiting on you for ${things}${since}.${told} Give ${them} an answer, or say when you will.`);
       const kind = whatKindOfThing(onTheReader);
       if (kind) probe.push(kind);
     }
     const elsewhere = onTheReader.length && !you ? notYet.filter((d) => !onTheReader.includes(d)) : notYet;
     if (elsewhere.length) {
       const notYet = elsewhere;
-      const oldest = Math.max(...notYet.map((d) => d.daysOld));
       /* Each wait under whoever holds it, and each thing once (item 18). See each-wait-under-whoever-holds-it.ts. */
       const onEach = waitingOnEachHolder(eachWaitUnderWhoeverHoldsIt(notYet));
-      const since = theOldestSince(notYet);
+      const { since, told } = sinceOrHowLong(notYet, He);
       /* With the day it began where the caller gives it: "has been waiting on you for the price list since 28 September". */
-      const waited = since
-        ? `${He} ${has} been waiting ${onEach}${onEach.includes(', and ') ? ',' : ''} since ${since}`
-        : `${He} ${has} been waiting${howLong(oldest)} ${onEach}`;
+      const waited = theOldest(notYet).since
+        ? `${He} ${has} been waiting ${onEach}${onEach.includes(', and ') ? ',' : ''}${since}`
+        : `${He} ${has} been waiting${since} ${onEach}`;
       /*
        * THE FACT, NEVER A FINDING FROM SILENCE (F2, false-flags.md cause 1; fix plan group 4). "Ask Peter what has happened with it
        * since" was said of a wait on a shipment Peter had dated himself: this list judged him on its own. What the record cannot settle
        * about a wait is the single pattern layer's, which puts it to the person in their next check-in ("Last time you said ... Is that
        * still where it stands?", patterns-across-the-assessments.ts, toAskNextTime). The lead is given the wait as the fact it is.
        */
-      probe.push(`${waited}.`);
+      probe.push(`${waited}.${told}`);
       const kind = whatKindOfThing(notYet);
       if (kind) probe.push(kind);
     }

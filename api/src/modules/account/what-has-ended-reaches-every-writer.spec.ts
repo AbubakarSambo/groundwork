@@ -46,7 +46,7 @@ describe('what has ended reaches every writer, and in time (fix round 26, K)', (
     console.log(`WHAT THE WRITER IS HANDED\n${said}`);
     expect(said).toContain('WAITS THAT HAVE ENDED');
     expect(said).toMatch(/Lilian Chebet was waiting on Mr Rotich for an answer to the two training letters; that ended on Tuesday 19 January/);
-    expect(said).toContain('[Ruth Wambui] promised "I will send a photo of the minute book page on Tuesday". It was called off on 21 January, so nobody failed it.');
+    expect(said).toContain('[Ruth Wambui] promised "I will send a photo of the minute book page on Tuesday". It was called off, so nobody failed it.');
   });
 
   it('a file its sender took back is on no item, so no work record lists it as showing anything', async () => {

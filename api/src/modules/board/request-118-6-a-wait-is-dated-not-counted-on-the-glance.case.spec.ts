@@ -17,13 +17,13 @@ describe('request 118 (6): the wait on the glance has no count of days', () => {
       const w = b.howItIsGoing?.glance?.inTheWay;
       if (!w || !w.since) continue;
       expect(w.daysWaiting).toBeNull();
-      expect(w.sinceSays).toMatch(/^since \d{1,2} [A-Z][a-z]+$/);
+      expect(w.saidOnSays).toMatch(/^This was said on \d{1,2} [A-Z][a-z]+\.$/);
     }
-    expect(early.howItIsGoing?.glance?.inTheWay?.sinceSays ?? null).toBe(late.howItIsGoing?.glance?.inTheWay?.sinceSays ?? null);
+    expect(early.howItIsGoing?.glance?.inTheWay?.saidOnSays ?? null).toBe(late.howItIsGoing?.glance?.inTheWay?.saidOnSays ?? null);
   });
 
   it('Rukia is served a wait on the glance at all, so the check above is not empty', async () => {
     const b = await boardAs(review5(), ...RUKIA_RUNS_IT);
-    expect(b.howItIsGoing?.glance?.inTheWay?.sinceSays).toMatch(/^since /);
+    expect(b.howItIsGoing?.glance?.inTheWay?.saidOnSays).toMatch(/^This was said on /);
   });
 });

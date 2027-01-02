@@ -120,7 +120,7 @@ describe('what needs Hajiya Fatima reads the stage of the item a wait is about',
     const said = await herList(theWait({ stage: 'Waiting on someone else' }));
     console.log(`WITH THE ITEM WAITING, SHE READS\n${said.join('\n')}`);
     /* Changed in fix round 27 (D-08-R26-01): the wait is said by the account's one sentence for it, not dropped into "Decide what to do about ...". */
-    expect(said).toContain('Tunde Adeyemi is waiting on the Ministry of Finance for approval of the IDEC for the sugar refinery spare parts, since Monday 4 January 2027. Tunde Adeyemi cannot move until it is settled.');
+    expect(said).toContain('Tunde Adeyemi is waiting on the Ministry of Finance for approval of the IDEC for the sugar refinery spare parts. Tunde Adeyemi said so on Monday 4 January 2027. Tunde Adeyemi cannot move until it is settled.');
   });
 
   it('a wait with no item keeps its own status', async () => {

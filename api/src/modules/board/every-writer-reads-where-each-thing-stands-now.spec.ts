@@ -41,7 +41,7 @@ describe('D2U2 Kitengela yard, as Achieng (the lead) is warned: the risk writer 
     expect(reading.content).toContain('- Yard overtime a week: 730 dollars, against a limit of 900 dollars, so it is within the limit.');
     /* Changed 22 December 2026: the risk writer says a day in today's year without its year on purpose (fix plan 17, W4, D-03-R17-04). */
     /* Changed 24 December 2026 (the 20-day rebuild on 3ec7c5025): the lead is named by her real id, never "[lead]", which the writer copied into its sentences' refs and the cut then dropped for every reader. */
-    expect(reading.content).toContain(`- [c-ts] [p-achieng] Achieng said they would "I'll have the timesheet totals", by Friday. It was done on Saturday 16 January, as [p-achieng] Achieng said, "Yes, overtime for the week totals 710 dollars on the signed timesheets."`);
+    expect(reading.content).toContain(`- [c-ts] [p-achieng] Achieng said they would "I'll have the timesheet totals", by Friday. It was done, as [p-achieng] Achieng said on Saturday 16 January, "Yes, overtime for the week totals 710 dollars on the signed timesheets."`);
     /* CHANGED (fix round 28, BA): settledAt is now the day it was done, and the words keep their own day, from the settling line; this stand-in
        record has no lines, so the words are given with no day rather than the day it was done. */
     expect(reading.forTheTeam).toContain('- Yard overtime a week: 730 dollars');
@@ -66,13 +66,13 @@ describe('R4-03 Masindi vaccine fridges, as everybody reads the report: nobody g
     ] } }] },
   });
 
-  it('each question goes with what came in for it, and the two counts with "nobody has answered this yet"', async () => {
+  it('each question goes with what came in for it, and the two counts with "nothing has come in for this yet"', async () => {
     const now = await whereEachThingStandsNow(prisma, 'g-r403');
     const asked = whatTheLeadAskedAndWhatCameInSaid(now.asked, (pid) => (pid === 'p-ruth' ? 'Participant A' : null))!;
     const handed = theWholeCheckIn([{ id: 'i-fridge', kind: 'incident', name: 'the fridge at Kigulya clinic', stage: null, dueAt: null, fields: { Site: 'Kigulya' }, ownerLabel: null, stands: null }], { brief: 'Weekly cold chain report from the Masindi clinics.' }, 1, { asked });
     console.log(`WHAT THE REPORT IS HANDED ABOUT THE LEAD'S QUESTIONS:\n${asked}`);
-    expect(handed).toContain('- "How many cold chain fridges at the clinic are working fine?": nobody has answered this yet.');
-    expect(handed).toContain('- "How many cold chain fridges at the clinic are not working or have a problem?": nobody has answered this yet.');
+    expect(handed).toContain('- "How many cold chain fridges at the clinic are working fine?": nothing has come in for this yet.');
+    expect(handed).toContain('- "How many cold chain fridges at the clinic are not working or have a problem?": nothing has come in for this yet.');
     expect(handed).toContain('- "How are the cold chain fridges at the clinic doing?": Participant A answered "All working fine", in their words "All four clinics read between 3 and 6 degrees this morning."');
     expect(handed).not.toContain('The answers she asked for');
   });

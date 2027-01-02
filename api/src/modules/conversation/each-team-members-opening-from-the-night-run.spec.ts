@@ -34,7 +34,7 @@ const JOSEPH_LATE_LINE = "Joseph, two things are open from last time. Juja Hardw
 const JOSEPH_LATE = `${JOSEPH_LATE_LINE} What's happening with the KES 4,500 price for Juja Hardware, and has Mrs Atieno at Mama Pima Stores decided?`;
 const KEVINS_LINE = 'Kevin, Ngong Road Minimart said they would pay KES 25,000 for 5 units on delivery tomorrow.';
 const JOSEPH = "Joseph, Juja Hardware is waiting on the KES 4,500 price for 5 units. What's happening with it, and what's next?";
-const NJERI = 'Njeri, Aisha is waiting on you for confirmation of payment for Baraka Hardware (FN-006), since 12 October. When will Aisha have it?';
+const NJERI = 'Njeri, Aisha is waiting on you for confirmation of payment for Baraka Hardware (FN-006). Aisha said so on 12 October. When will Aisha have it?';
 const AISHA = 'Aisha, FN-006 for Baraka Hardware, KES 120,000, is marked paid, and no payment record is filed for it yet. Can you send the bank slip or the M-Pesa message?';
 const BRIAN = 'Brian, Wanjiru is waiting on you for the payment status of FN-004, which was due on Monday 5 October. When will Wanjiru have it?';
 
@@ -114,7 +114,7 @@ describe('each team member reads the one thing that matters to them today, from 
       waits: [{ id: 'w1', fromParticipantId: 'aisha', onParticipantId: 'njeri', what: 'confirmation of payment for FN-006', status: 'WAITING', open: true, began: new Date('2026-10-12T09:00:00Z'), createdAt: new Date('2026-10-12T09:00:00Z') }],
       carriedWaitIds: new Set(), deals: [], silentSince: new Map(), bills: null, billWord: 'invoice', now: NOW, zone: 'Africa/Nairobi',
     });
-    expect(theOpeningFrom('Njeri', things, false, 'Fee notes')?.text).toBe('Njeri, a colleague is waiting on you for confirmation of payment for FN-006, since 12 October. When will they have it?');
+    expect(theOpeningFrom('Njeri', things, false, 'Fee notes')?.text).toBe('Njeri, a colleague is waiting on you for confirmation of payment for FN-006. They said so on 12 October. When will they have it?');
   });
 
   /*

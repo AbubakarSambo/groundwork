@@ -533,7 +533,7 @@ export async function draftThePublicHolidays(
 ): Promise<{ on: Day; name: string }[]> {
   if (typeof engine?.extract !== 'function' || !country.trim()) return [];
   const version = await prompts?.getActive(DRAFT_THE_HOLIDAYS_PROMPT_KEY).catch(() => null);
-  const raw = await engine.extract(version?.content ?? DRAFT_THE_HOLIDAYS_PROMPT, [{ role: 'user', content: `The country: ${country.slice(0, 80)}. The year: ${year}.` }], DRAFT_SCHEMA, { thinkingBudget: 256 }).catch(() => null);
+  const raw = await engine.extract(version?.content ?? DRAFT_THE_HOLIDAYS_PROMPT, [{ role: 'user', content: `The country: ${country.slice(0, 80)}. The year: ${year}.` }], DRAFT_SCHEMA, { aPersonWaits: true, thinkingBudget: 256 }).catch(() => null);
   const out: { on: Day; name: string }[] = [];
   for (const h of Array.isArray(raw?.holidays) ? raw.holidays : []) {
     const on = typeof h?.on === 'string' ? h.on.trim() : '';

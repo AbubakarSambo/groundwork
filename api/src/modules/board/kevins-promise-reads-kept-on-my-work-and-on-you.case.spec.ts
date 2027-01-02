@@ -57,7 +57,7 @@ describe('Kevin’s promise reads the same on My work and on You', () => {
     const text = JSON.stringify(page);
     expect(text).not.toContain('It was due on 20 October.');
     expect(page.toDo.own.map((t) => [t.text, t.when, t.done, t.late])).toEqual([
-      ['Call them by end of day tomorrow.', 'Done on 15 October.', true, false],
+      ['Call them by end of day tomorrow.', 'Marked done on 15 October.', true, false],
     ]);
     expect(page.numbers).toContainEqual({ value: '1 of 2', label: 'promises kept' });
     expect(page.achieved.items).toContainEqual({ text: 'You kept 1 of 2 promises.', proof: 'Your check-ins' });

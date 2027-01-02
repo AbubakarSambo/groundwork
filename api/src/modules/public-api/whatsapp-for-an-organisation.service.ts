@@ -796,9 +796,11 @@ export class WhatsAppForAnOrganisationService {
       /*
        * Words: the one reading says what they are and which check-in they answer. A question, an instruction or a report request goes there, and
        * the check-in stays where it was. "finish", and START or a greeting that begins one, are the person's own fixed words (decision 83): the
-       * reading only says which check-in they are for.
+       * reading only says which check-in they are for. START or "Hi" on its own names none, so there is nothing in it to read, and nothing is
+       * waited for (the fourth run, 2 January 2027: 16 to 27 seconds were spent on reading the word "Start", and its answer was not used).
        */
-      const r = await readIt();
+      const namesNone = A_START_WORD.test(said) || A_GREETING_ALONE.test(said);
+      const r: TheReading = beginning && namesNone ? { is: 'answer', checkInId: null, stops: false } : await readIt();
       const only = open.length === 1 ? open[0] : null;
       const theirFixedWords = A_FINISH_WORD.test(said) || (beginning && isAGreetingOrARequestToStart(said));
       if (!theirFixedWords && (await this.whereItGoesIfNotACheckIn(r, { organizationId, personId: who.personId, userId, text: said, say, from, keep, after: only ? (answered: string) => this.sayOnceADayThatItIsStillOpen(only, organizationId, from, userId, answered, r.is === 'request') : undefined }))) return;
@@ -810,8 +812,7 @@ export class WhatsAppForAnOrganisationService {
        * here: news for the record goes on the check-in they run, and anything else is Ask's, which reads the record and checks a correction.
        */
       /* A check-in named by its own id, or by the check-in whose session is open (one they run and are checking in to themselves). */
-      /* START or "Hi" on its own names none, so none is guessed: it goes with the last message sent to them, or they are asked which. */
-      const namesNone = A_START_WORD.test(said) || A_GREETING_ALONE.test(said);
+      /* Where the words name none, none is guessed: it goes with the last message sent to them, or they are asked which. */
       const named = (namesNone ? null : open.find((c) => c.groundId && c.groundId === (r as any).checkInId)?.id ?? (r as any).checkInId) as string | null | undefined;
       const theirsNamed = !theirFixedWords && named && userId && !open.some((c) => c.id === named) ? await this.theirSessionOf(organizationId, userId, named) : null;
       if (theirsNamed) open.push(theirsNamed);
@@ -1242,6 +1243,12 @@ export class WhatsAppForAnOrganisationService {
   async whatAMessageIs(organizationId: string, personId: string | null, userId: string | null, said: string, open: AnOpenCheckIn[], o: HowItCame): Promise<TheReading> {
     try {
       const { given, withQuestions, repliedTo, lastAbout } = await this.whatTheReadingIsGiven(organizationId, userId, said, open, o);
+      /*
+       * The next message of the check-in they are talking in is begun beside this reading (conversation.beginTheNextMessage). A voice note is said back first.
+       */
+      const started = open.filter((c) => c.status === 'IN_PROGRESS');
+      const talkingIn = repliedTo ?? lastAbout ?? (started.length === 1 ? started[0] : null);
+      if (talkingIn?.status === 'IN_PROGRESS' && o.channel === 'whatsapp' && !o.fromAVoiceNote) void this.conversation.beginTheNextMessage?.(talkingIn.id, said);
       const read = await this.assistant.whatTheMessageIs(organizationId, personId, given);
       /*
        * WHAT THEY END IS THE CHECK-IN THEY ARE TALKING IN (the Busara run, B3.4): the one the message they replied to, or the last thing said to
@@ -1249,8 +1256,6 @@ export class WhatsAppForAnOrganisationService {
        * to her and named another one. Where the reading names a check-in it is that one, and
        * after Ask spoke last it is the only one they have started: "Okay session done" went to Ask, and nothing was ended (31 December 2026).
        */
-      const started = open.filter((c) => c.status === 'IN_PROGRESS');
-      const talkingIn = repliedTo ?? lastAbout ?? (started.length === 1 ? started[0] : null);
       const ends = A_FINISH_WORD.test(said) || (read as any).means?.kind === 'finished';
       if (ends && talkingIn && talkingIn.status !== 'COMPLETED' && !(read.is === 'answer' && read.checkInId) && !read.reminder) return { ...read, is: 'answer', checkInId: talkingIn.id, stops: false } as TheReading;
       /*
@@ -1790,7 +1795,8 @@ export class WhatsAppForAnOrganisationService {
       'Somebody has written the first message of a conversation with their work assistant. If it is a greeting, thanks, or both, write the short warm reply a colleague would give: one plain sentence, no question, nothing about check-ins or what comes next. If it is anything else, leave the reply empty.',
       [{ role: 'user', content: theirWords }],
       { name: 'courtesy', description: 'The reply to a greeting or thanks, or empty', input_schema: { type: 'object', properties: { reply: { type: 'string' } }, required: ['reply'] } },
-      { thinkingBudget: 128 },
+      /* They wait for it, so it never stands in the queue behind reports: a first question was ready in two seconds and sent after four minutes (1 January 2027). */
+      { fast: true, thinkingBudget: 128 },
     )).catch(() => null);
     const said = String(read?.reply ?? '').trim();
     return said ? `${said}\n\n${reply}` : reply;

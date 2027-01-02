@@ -931,6 +931,7 @@ export class GroundsByApiService {
         escalatedAt: w.escalatedAt ?? null,
         /* The day it began, so the read says a date and not a count that changes on opening. */
         since: whenAWaitBegan(w),
+        theDayWasSaid: !!w.waitingSince,
         /* Whether the claim names who and what - the board already decides this, and a read that
            decided it again would be a second opinion on the same question. */
         hasSubstance: w.hasSubstance ?? true,

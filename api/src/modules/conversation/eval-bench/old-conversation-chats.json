@@ -1,0 +1,3070 @@
+{
+"old conversation, 2.5": [
+{
+"scenario": {
+"key": "sales"
+},
+"sessions": [
+{
+"session": 1,
+"people": [
+{
+"key": "manager",
+"name": "Bisi Adeyemi",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nI want to get a clear picture of what is happening with credit sales this period. What specific goals do you have for credit sales this quarter?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "We're aiming for 40 approved facilities and N120 million disbursed."
+},
+{
+"from": "GROUNDWORK",
+"text": "Forty approved facilities and N120 million disbursed.\n\nFor those goals, what is the number you are aiming for and by when?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "That's the target for the quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "That is the target for the quarter. What specific number are you aiming for by when for the approved facilities and for the disbursed amount?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "We are aiming for 40 approved facilities and N120 million disbursed by the end of the quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "Who is responsible for each of those goals, and if it is a shared goal, what is your share?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "The whole team is responsible for both of those goals. I oversee the team."
+},
+{
+"from": "GROUNDWORK",
+"text": "I have that. What is your part in making sure the team hits those goals?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "My part is managing the team to achieve those numbers."
+},
+{
+"from": "GROUNDWORK",
+"text": "What does \"managing the team to achieve those numbers\" mean you will do specifically?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "It means I'll make sure they're bringing in the deals and getting them approved and disbursed."
+},
+{
+"from": "GROUNDWORK",
+"text": "Making sure the team brings in deals, gets them approved, and disbursed. For each of the 40 approved facilities and the N120 million disbursed, have Femi, Kwame, and Ngozi been told their numbers yet?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I haven't set individual numbers for them yet."
+},
+{
+"from": "GROUNDWORK",
+"text": "What would exist at the end of the quarter that would tell you this was met? For instance, something like a report with a final count, or confirmation from finance that the N120 million has been disbursed."
+},
+{
+"from": "BISI ADEYEMI",
+"text": "There would be a report with the final count of approved facilities and confirmation from finance about the disbursed amount."
+},
+{
+"from": "GROUNDWORK",
+"text": "You are aiming for 40 approved facilities and N120 million disbursed by the end of the quarter. You said your team is responsible for both of these goals and you oversee the team. You manage the team to achieve those numbers, which means you will make sure they are bringing in the deals and getting them approved and disbursed.\n\nYou have not set individual numbers yet for Femi, Kwame, and Ngozi.\n\nAt the end of the quarter, a report with the final count of approved facilities and confirmation from finance about the disbursed amount would show that the goals were met.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "femi",
+"name": "Femi Okonkwo",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nThis check-in is for getting your credit sales goals for this quarter clear and on record. What are you trying to achieve this quarter in terms of credit sales?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I am working to achieve twelve approved facilities this quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "Understood. For each of those twelve approved facilities, what is the specific number you are aiming for, and by when?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I am aiming for an average of N10 million for each of the twelve facilities. So that would be N120 million total. I want to have this by the end of the quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "What day is the end of the quarter for you?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I am not sure of the exact date, but it is in three weeks from now."
+},
+{
+"from": "GROUNDWORK",
+"text": "So the end of the quarter is three weeks from now. Who on the team could confirm the exact end date of the quarter?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I can ask Bisi or Yusuf."
+},
+{
+"from": "GROUNDWORK",
+"text": "You can ask Bisi or Yusuf for the exact date. When you have it, let me know the specific day that marks the end of the quarter."
+},
+{
+"from": "FEMI OKONKWO",
+"text": "Okay, I will."
+},
+{
+"from": "GROUNDWORK",
+"text": "Is anything you need waiting on someone else right now?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "No, I have everything I need."
+},
+{
+"from": "GROUNDWORK",
+"text": "Who is responsible for making sure each of those twelve facilities is approved?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I am responsible for getting them approved."
+},
+{
+"from": "GROUNDWORK",
+"text": "What specifically would tell you, and anyone else, that those twelve facilities are approved and the N120 million has been disbursed?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I will have the approval letters for each facility, and the disbursement confirmations for the N120 million."
+},
+{
+"from": "GROUNDWORK",
+"text": "I have those details on what success looks like for your N120 million target.\n\nWhat is strong in what you shared is how specific you have been about what you need to achieve and how it will be evidenced.\n\nTo sharpen this further, I am still waiting for the exact end date of the quarter. Knowing that precise date will help frame everything else.\n\nWho are the customers you have worked with since we last spoke?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I have worked with forty-six businesses."
+},
+{
+"from": "GROUNDWORK",
+"text": "Forty-six businesses is a good number to be working with. Which of them are furthest along in the process?"
+}
+]
+},
+{
+"key": "ngozi",
+"name": "Ngozi Eze",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nThis record is about understanding what you are working to achieve for credit sales this quarter, and how that is going. How many facilities have you had approved this quarter?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I have had six facilities approved this quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "That is six approved facilities this quarter. What is the total value of these facilities?"
+},
+{
+"from": "NGOZI EZE",
+"text": "The total value of these facilities is N19m."
+},
+{
+"from": "GROUNDWORK",
+"text": "That is N19m across six approved facilities. Who else on the team is involved with these facilities?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I am the only one involved with these six facilities."
+},
+{
+"from": "GROUNDWORK",
+"text": "You have that you are the only one involved with these six facilities. What would tell you and anyone else looking that this was met?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I am working to achieve 14 approved facilities this quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "What is the smallest thing that would show the approval of these 14 facilities?"
+},
+{
+"from": "NGOZI EZE",
+"text": "An approval letter for each facility."
+},
+{
+"from": "GROUNDWORK",
+"text": "For that same facility, what is stopping its conversion?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I don't have a specific facility in mind for that question. I'm talking about my overall target."
+},
+{
+"from": "GROUNDWORK",
+"text": "Understood. What is the total amount you have disbursed this quarter?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I have disbursed N19m this quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "There is probably something in writing that captures this, like a document or a screenshot. If you have it, attach it using the button at the bottom.\n\nHow many facilities are currently sales not yet closed?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I don't have a document to attach right now. I have eleven complete files sitting at the credit committee."
+},
+{
+"from": "GROUNDWORK",
+"text": "Eleven complete files at the credit committee. That is something specific.\n\nThinking of your most important stuck facility among those eleven, has the last follow-up you planned for it happened?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I have chased the committee four times in writing for these eleven files. The oldest one was submitted 34 days ago."
+},
+{
+"from": "GROUNDWORK",
+"text": "What was the most recent thing you heard back from the committee about those files?"
+}
+]
+},
+{
+"key": "kwame",
+"name": "Kwame Mensah",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nWhat credit sales are you working on for this quarter?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I'm working on 22 credit sales this quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "What number of approved facilities do you aim for, and by when?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I'm aiming for 14 approved facilities by the end of the quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "What will tell you, and anyone else, that these goals are met? For instance, something like a signed document for each approved facility, or a confirmation email for the disbursed amount."
+},
+{
+"from": "KWAME MENSAH",
+"text": "Well, for the approved facilities, it's really about having that final approval documentation. For the disbursed amounts, it'll be the confirmation of funds hitting the client's account."
+},
+{
+"from": "GROUNDWORK",
+"text": "The final approval documentation for each facility and the confirmation of funds hitting the client's account for disbursed amounts will show these goals are met.\n\nHow many facilities are currently in your pipeline for those 22 credit sales you mentioned?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "All 22 of them are in my pipeline."
+},
+{
+"from": "GROUNDWORK",
+"text": "Thinking of your most important stuck facility, has the last follow-up you planned happened?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "Yes, it has."
+},
+{
+"from": "GROUNDWORK",
+"text": "For that same facility, what is stopping its conversion?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "It's waiting on some additional documentation from the client."
+},
+{
+"from": "GROUNDWORK",
+"text": "What specifically are you waiting for from the client?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I'm waiting for their updated business registration certificate."
+},
+{
+"from": "GROUNDWORK",
+"text": "There is probably something in writing that captures this. A brief, a plan, an email exchange. If you have it, attach it using the button at the bottom - I want to know what it shows.For the updated business registration certificate, what is the next step you will take and by when?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I'll call the client tomorrow morning to follow up on it."
+},
+{
+"from": "GROUNDWORK",
+"text": "When you say \"I'll call the client tomorrow morning to follow up on it\", what is \"it\"?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "\"It\" is the updated business registration certificate."
+},
+{
+"from": "GROUNDWORK",
+"text": "You have named the updated business registration certificate as the thing you are waiting for to convert that facility. What else is still missing for that facility to convert, besides the certificate?"
+}
+]
+}
+]
+},
+{
+"session": 2,
+"people": [
+{
+"key": "manager",
+"name": "Bisi Adeyemi",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nLast time you told us that there would be a report with the final count of approved facilities and confirmation from finance about the disbursed amount. Today we are going to focus on what you wish had been different so far.\n\nWhat do you wish had been different in getting that report?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I wish I had chased it up earlier; I just approved the pipeline reports as they came in."
+},
+{
+"from": "GROUNDWORK",
+"text": "You approved the pipeline reports as they came in and wish you had chased up the report earlier. What was happening that kept you from chasing it up?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "The market has been really tough, and the credit committee has been slow, so I have been focusing on pushing things through."
+},
+{
+"from": "GROUNDWORK",
+"text": "The market has been tough, and the credit committee has been slow, so you have been focusing on pushing things through.\n\nFor that same facility, what is stopping its conversion?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I'm not clear which facility you mean; I haven't seen the final report yet."
+},
+{
+"from": "GROUNDWORK",
+"text": "I'm not referring to the final report. I am asking about the facilities in your pipeline that you are pushing through.\n\nIs anything stopping the conversion of any of those facilities?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "Yes, the slow credit committee is stopping the conversion for some of them."
+},
+{
+"from": "GROUNDWORK",
+"text": "Understood. When did you first notice the credit committee slowing things down?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I noticed it pretty early in the quarter, around week two."
+},
+{
+"from": "GROUNDWORK",
+"text": "You noticed the credit committee slowing things down around week two of the quarter. That means this has been an issue for a while.What was the original turnaround time you expected from the credit committee when the quarter began?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I expected a turnaround of about 48 hours, same as last quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "You expected a 48-hour turnaround from the credit committee, similar to last quarter. You also mentioned that you have been focusing on pushing things through.\n\nWhat exists now that would not exist if you had not been pushing things through with the credit committee this period?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "More approved facilities would be stuck waiting, and the disbursed amount would be even lower."
+},
+{
+"from": "GROUNDWORK",
+"text": "More facilities would be stuck and the disbursed amount would be lower if you had not been pushing the credit committee.\n\nWhen you said last time that there would be a report with the final count of approved facilities and confirmation from finance about the disbursed amount, where did you expect that turnaround figure of 48 hours to come from, whose records, which system, or who reads it?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I expected it from a report from Finance; they usually send one at the end of the month."
+},
+{
+"from": "GROUNDWORK",
+"text": "When you say end of the month, do you mean 31 January 2027?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "Yes, I mean the end of the first month of the quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "I see. So that report from Finance with the final count of approved facilities and confirmation about the disbursed amount would cover work up to 31 January.\n\nHow many approved facilities are in the pipeline across the team right now?"
+}
+]
+},
+{
+"key": "femi",
+"name": "Femi Okonkwo",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nHi Femi. Last time you said you would let me know the specific day that marks the end of the quarter, and that you had worked with forty-six businesses; did you confirm the quarter end date, and what is the current stage of each of those forty-six businesses?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "No, I haven't confirmed the quarter end date yet.\n\nOut of the forty-six businesses, I have taken thirty-one applications. The other fifteen are still considering."
+},
+{
+"from": "GROUNDWORK",
+"text": "Understood. What is the current stage of those thirty-one applications?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I am still working on collecting the bank statements for all thirty-one applications. That is the next step for them."
+},
+{
+"from": "GROUNDWORK",
+"text": "That is a lot of bank statements to collect. When do you expect to have all thirty-one collected?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I'm following up with the customers. They are a bit slow in providing them. I'm working on getting them in as soon as possible."
+},
+{
+"from": "GROUNDWORK",
+"text": "You are following up with the customers for the bank statements. What specifically will you do if they are still slow in providing them by, say, next Tuesday?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I will call them again and remind them about the documents. I also plan to offer to visit their businesses to help them gather the statements if needed."
+},
+{
+"from": "GROUNDWORK",
+"text": "Making those calls and offering to visit their businesses shows you are committed to getting the thirty-one applications processed.\n\nWhat is the current stage of the other fifteen businesses that are still considering?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I am following up with them too. I am checking if they have any questions and trying to encourage them to submit an application."
+},
+{
+"from": "GROUNDWORK",
+"text": "You are actively following up with the fifteen businesses, checking for questions, and encouraging applications.\n\nLet's turn to the twelve approved facilities and the N120 million in disbursements. Last time you said you would have the approval letters for each facility, and the disbursement confirmations for the N120 million. Did you get those approval letters and disbursement confirmations?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "No, I haven't received those approval letters or disbursement confirmations. I'm waiting for them to be sent to me."
+},
+{
+"from": "GROUNDWORK",
+"text": "Who specifically are you waiting for them from?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I am waiting for them from the credit team."
+},
+{
+"from": "GROUNDWORK",
+"text": "You're waiting for the credit team to send the approval letters and disbursement confirmations. Is there anything you can do to move that along?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I can send them an email to follow up again."
+},
+{
+"from": "GROUNDWORK",
+"text": "When you say \"I can send them an email to follow up again\", what is \"them\"?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "\"Them\" is the credit team."
+},
+{
+"from": "GROUNDWORK",
+"text": "You are waiting on the credit team for the approval letters and disbursement confirmations. What will you do if they are still slow in providing those by, say, next Tuesday?"
+}
+]
+},
+{
+"key": "ngozi",
+"name": "Ngozi Eze",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nHi Ngozi. What has happened with the eleven files since then?"
+},
+{
+"from": "NGOZI EZE",
+"text": "Nothing has moved with the eleven files. They are still with the credit committee."
+},
+{
+"from": "GROUNDWORK",
+"text": "What date will you have an answer by for those files?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I don't have a date for when those files will be approved. I've chased the committee four times in writing, and I escalated it to the Head of Credit. Nobody has replied to me."
+},
+{
+"from": "GROUNDWORK",
+"text": "What have you tried besides writing?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I escalated it to the Head of Credit. I sent him an email to his official address. I have not had a reply."
+},
+{
+"from": "GROUNDWORK",
+"text": "What else have you tried to get a reply from the Head of Credit, besides that one email?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I have not tried anything else. I am waiting for a reply to my escalation."
+},
+{
+"from": "GROUNDWORK",
+"text": "You named a problem upward, to the people it is hardest to name it to. That counts.\n\nIt sounds as though there is a blockage that goes beyond those eleven files. If you could change one thing about how this works here-one thing outside your direct control, what would it be?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I would want the credit committee to have a service level agreement for file approvals. Something with clear timelines."
+},
+{
+"from": "GROUNDWORK",
+"text": "What would be a reasonable timeline for them to respond to a file?"
+},
+{
+"from": "NGOZI EZE",
+"text": "Two business days for a complete file. Seven business days for approval or rejection."
+},
+{
+"from": "GROUNDWORK",
+"text": "That gives a clear picture of what you expect.\n\nWhich of the six facilities you had approved this quarter, by name, are approved for N19m?"
+},
+{
+"from": "NGOZI EZE",
+"text": "The N19m is the total for all six approved facilities, not for a single one."
+},
+{
+"from": "GROUNDWORK",
+"text": "Understood. What is the name of each of those six facilities?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I don't have the individual names of the facilities with me right now. They are in the system."
+},
+{
+"from": "GROUNDWORK",
+"text": "What will you do to get the names of those facilities from the system, and by when?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I can pull them from my records in the system. I will have them for you by tomorrow's check-in."
+},
+{
+"from": "GROUNDWORK",
+"text": "That works. Is there anything else about the six approved facilities or the eleven files with the credit committee that you want to add today?"
+}
+]
+},
+{
+"key": "kwame",
+"name": "Kwame Mensah",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nHi Kwame. What do you wish had been different about how those 22 credit sales moved forward after you put them in your pipeline?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "Hi. I really wish they had all gone through as approved facilities. That would have been amazing."
+},
+{
+"from": "GROUNDWORK",
+"text": "It sounds like you wish the approval process for all 22 credit sales had been smoother. What specifically made it difficult for them to move through to approval?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "Well, I'm now understanding that a lot of them weren't actually \"credit sales\" in the way that counts for this target. I'm embarrassed I misunderstood that. I was counting applications taken as sales. So that's what made it difficult."
+},
+{
+"from": "GROUNDWORK",
+"text": "I appreciate your honesty about how you were counting the applications. That helps clarify what happened.\n\nLast time you said you would call the client on Saturday 2 January to follow up on the updated business registration certificate. Did that call happen?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "No, that call didn't happen. I didn't actually have a client with that particular document issue last time."
+},
+{
+"from": "GROUNDWORK",
+"text": "My apologies, you are right. There was no client with that document issue mentioned last time.\n\nLast time you also said you were waiting on additional documentation from the client for a credit sale, specifically their updated business registration certificate. Is that still where it stands?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I do not know. I have three approved facilities, and I am not waiting on additional documentation from any of those clients."
+},
+{
+"from": "GROUNDWORK",
+"text": "That helps clarify where things stand for the three approved facilities.\n\nYou mentioned that you are now understanding that many of what you counted as credit sales weren't actually \"credit sales\" in the way that counts for this target. Is there anything about those specific conversations or applications that felt like a success, even if they don't count towards the target now?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "Yes, I think so. For me, just getting those applications in felt like a success because it meant I was engaging with a lot of potential clients and getting them interested in what we offer."
+},
+{
+"from": "GROUNDWORK",
+"text": "You wrote on Friday 1 January, Well, I'm now understanding that a lot of them weren't actually credit sales in the way that counts for this target. Since you now understand that many of them aren't \"credit sales\" in the way that counts for this target, what is next for those 22 applications you were working on?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I need to go through all of them properly and see which ones are actual credit sales that could still go through for approval. I'll focus on those ones now."
+},
+{
+"from": "GROUNDWORK",
+"text": "I have that for the 22 credit sales you put in your pipeline, you wish they had all gone through as approved facilities. You said you were counting applications taken as sales and that made it difficult for them to move through to approval. You said that you now understand a lot of them were not actually \"credit sales\" in the way that counts for this target.\n\nYou said that for you, just getting those applications in felt like a success because it meant you were engaging with a lot of potential clients and getting them interested in what you offer.\n\nFor the client whose updated business registration certificate you were to follow up on, you said that call did not happen. You confirmed you do not have a client with that particular document issue.\n\nYou said you have three approved facilities, and you are not waiting on additional documentation from any of those clients.\n\nNext, you need to go through all 22 applications properly and see which ones are actual credit sales that could still go through for approval. You will focus on those ones.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+}
+]
+},
+{
+"session": 3,
+"people": [
+{
+"key": "manager",
+"name": "Bisi Adeyemi",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nYou wrote on Friday 1 January, “I expected it from a report from Finance; they usually send one at the end of the month.” What happened with the final report with the count of approved facilities and the disbursed amount from Finance?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I haven't received that report yet. I expected it from Finance at the end of the month, as I said on Friday."
+},
+{
+"from": "GROUNDWORK",
+"text": "What have you done about getting the final report since you raised it today?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I haven't had a chance to follow up on that yet."
+},
+{
+"from": "GROUNDWORK",
+"text": "You mentioned that eleven of Ngozi's files are stuck with the credit committee, some for over 30 days, and that her escalation to the Head of Credit has not been answered. Today, Friday 1 January, is the latest useful day to act on getting a decision on those files. From everything you have said, what have you decided?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I haven't decided anything specific about Ngozi's files yet. My focus has been on the overall team performance and the market."
+},
+{
+"from": "GROUNDWORK",
+"text": "I see. What will you do about getting a decision on those eleven files, and by when?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I'll speak to Ngozi about those files. I'll aim to do that by the end of today."
+},
+{
+"from": "GROUNDWORK",
+"text": "When you say \"I'll aim to do that by the end of today\", what is \"that\"?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "\"That\" is speaking to Ngozi about the eleven files that are stuck."
+},
+{
+"from": "GROUNDWORK",
+"text": "You will speak to Ngozi about the eleven stuck files by the end of today, Friday 1 January. What is the date you will have the credit sales numbers for each person by?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I haven't set a date for getting the individual credit sales numbers."
+},
+{
+"from": "GROUNDWORK",
+"text": "I have what I need for this check-in. Your report is ready now. Speak soon."
+},
+{
+"from": "BISI ADEYEMI",
+"text": "Alright, speak soon."
+},
+{
+"from": "GROUNDWORK",
+"text": "You have not yet received the final report with the count of approved facilities and the disbursed amount from Finance, which you expected at the end of the month. You have not yet followed up on that.\n\nYou have not yet decided anything specific about Ngozi's eleven files that are stuck with the credit committee, some for over 30 days. Her escalation to the Head of Credit has not been answered.\n\nYou have not set a date for getting the individual credit sales numbers for each person.\n\nYou will speak to Ngozi about the eleven files that are stuck by the end of today, Friday 1 January.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "femi",
+"name": "Femi Okonkwo",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nHi Femi. What happened with the 31 applications you were collecting bank statements for?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "Hi. I've collected six of those bank statements. I'm working on getting the rest."
+},
+{
+"from": "GROUNDWORK",
+"text": "That means six of the 31 applications now have their bank statements. What has happened with the 15 businesses you said were still considering?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I have followed up with them. Three of them are now completing applications."
+},
+{
+"from": "GROUNDWORK",
+"text": "Three of those 15 businesses are now completing applications. What happened with the approval letters and disbursement confirmations you were waiting for from the credit team?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I am still waiting for them."
+},
+{
+"from": "GROUNDWORK",
+"text": "What have you done about getting those approval letters and disbursement confirmations, and by when will you have an answer?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I sent a reminder email to the credit team. I hope to hear back from them by the end of the week."
+},
+{
+"from": "GROUNDWORK",
+"text": "What day is the end of the week for you?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "Friday."
+},
+{
+"from": "GROUNDWORK",
+"text": "You sent a reminder email to the credit team, and you are waiting to hear back by Friday. What have you tried besides the email to move this forward?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I have not tried anything else."
+},
+{
+"from": "GROUNDWORK",
+"text": "What will you do if you do not hear back from the credit team by Friday?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I will send another email."
+},
+{
+"from": "GROUNDWORK",
+"text": "I see you plan to send another email if you do not hear back by Friday. What would you do to get an answer more quickly?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I could try calling them."
+},
+{
+"from": "GROUNDWORK",
+"text": "You said you would call the customers to remind them about the documents. Did it happen?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "Yes, I called them."
+},
+{
+"from": "GROUNDWORK",
+"text": "You also said you would offer to visit their businesses to help them gather the statements if needed. Did that happen?"
+}
+]
+},
+{
+"key": "ngozi",
+"name": "Ngozi Eze",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nNgozi, all six approved facilities is marked won for ₦19,000,000, and no payment record is filed for it yet. What is the signed order or payment record for those six approved facilities?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I have that down as N19m. I have not received the payment records myself, you should ask the finance department."
+},
+{
+"from": "GROUNDWORK",
+"text": "You said you have the N19,000,000 down, but you have not received the payment records yourself and I should ask the finance department. What did you expect to happen with those payment records, and by when?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I expected them to be filed by the finance department once payment was made. I don't know the exact timeline for that."
+},
+{
+"from": "GROUNDWORK",
+"text": "That check-in is tomorrow, Saturday 2 January. Have you been able to get those names?"
+},
+{
+"from": "NGOZI EZE",
+"text": "No, I have not. I asked for them on Tuesday, and again yesterday morning. I was told they were busy."
+},
+{
+"from": "GROUNDWORK",
+"text": "It sounds like you asked for the names of the facilities on Tuesday and again yesterday morning, and were told the finance department was busy. That is what you reported last time as well, for the names of the six approved facilities that make up the ₦19,000,000.\n\nWhat is the customer's need for the eleven files, in their own words?"
+},
+{
+"from": "NGOZI EZE",
+"text": "The customers need working capital for their businesses. They expressed a need for funds to purchase inventory and expand operations."
+},
+{
+"from": "GROUNDWORK",
+"text": "What is the budget the customer stated for the eleven files?"
+},
+{
+"from": "NGOZI EZE",
+"text": "The customers did not state a specific budget. They applied for the facilities we offer."
+},
+{
+"from": "GROUNDWORK",
+"text": "Understood. Who decides on the eleven files?"
+},
+{
+"from": "NGOZI EZE",
+"text": "The credit committee decides on the eleven files."
+},
+{
+"from": "GROUNDWORK",
+"text": "The credit committee has all the information about these eleven files, and you are waiting on them to decide. Is there anything you could tell me about what those customers will do if they do not hear back by a certain day?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I don't know what the customers will do. They are waiting to hear back."
+},
+{
+"from": "GROUNDWORK",
+"text": "You mentioned that you asked for the names of the six approved facilities on Tuesday and yesterday morning, and were told the finance department was busy. What is your next step to get those names?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I will follow up with Finance again this morning. If I don't get them, I will escalate to my line manager."
+},
+{
+"from": "GROUNDWORK",
+"text": "When you say \"If I don't get them, I will escalate to my line manager\", what is \"them\"?"
+},
+{
+"from": "NGOZI EZE",
+"text": "\"Them\" refers to the names of the six approved facilities."
+},
+{
+"from": "GROUNDWORK",
+"text": "You plan to escalate if you don't get the names of the six approved facilities from Finance. What are you hoping your line manager will do to help get those names?"
+}
+]
+},
+{
+"key": "kwame",
+"name": "Kwame Mensah",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nKwame, three approved facilities is marked won, and no payment record is filed for it yet. What shows it is won?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "Yes, that is correct. I have won three facilities so far. The customers have signed the agreements and they are good to go."
+},
+{
+"from": "GROUNDWORK",
+"text": "I understand you have won three facilities, and the customers have signed the agreements. Could you provide the signed order or payment record for those three approved facilities?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I don't have those records. Our team assistant, Bola, usually handles those. I can ask her to send them over."
+},
+{
+"from": "GROUNDWORK",
+"text": "When you say \"I can ask her to send them over\", what is \"them\"?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "The signed agreements and the payment records for the three approved facilities."
+},
+{
+"from": "GROUNDWORK",
+"text": "You are saying that Bola has the signed agreements and payment records for the three approved facilities, and you can ask her to send them. This is something Bola handles, and not you. I have that.\n\nYour last check-in mentioned you would go through all 22 applications to see which ones are actual credit sales that could still be approved. Did that happen?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "Yes, I did go through them. It was quite a bit of work, but it was helpful to see where everything stands."
+},
+{
+"from": "GROUNDWORK",
+"text": "What did you find when you reviewed your 22 applications to identify the actual credit sales?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I found that a few of them were still active and could move forward. There were some that just needed a little push to get to the next stage."
+},
+{
+"from": "GROUNDWORK",
+"text": "When you say \"a few of them were still active and could move forward\" and \"some that just needed a little push,\" which ones are those specifically?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I don't have the specific names in front of me right now, but I can look them up and get back to you. I remember making notes on them."
+},
+{
+"from": "GROUNDWORK",
+"text": "That is what I need. I also need to understand what you mean by \"a little push to get to the next stage.\" What does that look like specifically for these applications?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "It means following up with the customers for missing documents, or clarifying some details with our credit team. Just typical things to move an application along."
+},
+{
+"from": "GROUNDWORK",
+"text": "For the signed agreements and payment records for the three approved facilities, will you ask Bola to send those over, and by when?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "Yes, I will ask Bola to send those over today. I'll follow up with her to make sure she sends them."
+},
+{
+"from": "GROUNDWORK",
+"text": "That clarifies what is needed from Bola. What will you do to get the specific names of the applications you mentioned that are still active and need a push, and by when?\n\nThank you, Kwame. I have noted that you will ask Bola to send \"those\" today and follow up with her."
+},
+{
+"from": "KWAME MENSAH",
+"text": "I'll go through my notes from when I reviewed the applications and identify those specific ones. I should have that for you by the end of tomorrow."
+},
+{
+"from": "GROUNDWORK",
+"text": "The three approved facilities are marked as won. You confirmed that you have won three facilities, that the customers have signed the agreements, and they are good to go.\n\nBola has the signed agreements and payment records for the three approved facilities, and she handles them. You will ask Bola to send these over today and follow up with her to make sure she sends them.\n\nYou went through all 22 applications to see which ones are actual credit sales that could still be approved. You found that a few of them were still active and could move forward, and some needed a push to get to the next stage. A push means following up with the customers for missing documents, or clarifying some details with your credit team.\n\nYou will go through your notes from when you reviewed the applications and identify the specific applications that are still active and need a push. You should have that by the end of tomorrow.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+}
+]
+}
+]
+},
+{
+"scenario": {
+"key": "renewal"
+},
+"sessions": [
+{
+"session": 1,
+"people": [
+{
+"key": "coo",
+"name": "Kwabena Asante",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nThe contract period with our logistics partner is ending. What was the original arrangement with them?"
+},
+{
+"from": "KWABENA ASANTE",
+"text": "I need to know if I want to renew, so let's get on with it.\n\nThey handle all our shipping and warehousing. The original arrangement was that they would hit a 98% on-time delivery rate."
+},
+{
+"from": "GROUNDWORK",
+"text": "What actually happened against that original definition of a 98% on-time delivery rate for all shipping and warehousing?"
+},
+{
+"from": "KWABENA ASANTE",
+"text": "The record shows 19% of deliveries were late."
+},
+{
+"from": "GROUNDWORK",
+"text": "19% of deliveries were late. \n\nWhat is your honest read of whether renewal makes sense and on what terms?"
+},
+{
+"from": "KWABENA ASANTE",
+"text": "My honest read is that we should be looking to move suppliers. 19% late is not acceptable."
+},
+{
+"from": "GROUNDWORK",
+"text": "What does success look like from where you sit?"
+},
+{
+"from": "KWABENA ASANTE",
+"text": "Success is getting back to that 98% on-time delivery rate. Anything less is a problem."
+},
+{
+"from": "GROUNDWORK",
+"text": "What would have to exist for you to know this is working?"
+},
+{
+"from": "KWABENA ASANTE",
+"text": "I'd need to see the on-time delivery numbers consistently at 98% or better. And fewer complaints from customers about late shipments."
+},
+{
+"from": "GROUNDWORK",
+"text": "It sounds like the late deliveries and customer complaints are connected. If you could change one thing in the next contract to ensure that 98% on-time delivery rate, what would it be?"
+},
+{
+"from": "KWABENA ASANTE",
+"text": "I would want a penalty clause for anything above a 2% late delivery rate. We need to incentivise them to perform."
+},
+{
+"from": "GROUNDWORK",
+"text": "What else would be in your ideal new arrangement for the logistics contract?"
+},
+{
+"from": "KWABENA ASANTE",
+"text": "I'd want more transparency in their reporting. I want to see the root causes of the delays, not just the numbers."
+},
+{
+"from": "GROUNDWORK",
+"text": "More transparency on root causes would give you a clearer picture of what is going wrong. Is there anything else you would want in that new arrangement?"
+},
+{
+"from": "KWABENA ASANTE",
+"text": "Yes, I'd want a dedicated account manager who can actually make decisions, not just pass on messages."
+},
+{
+"from": "GROUNDWORK",
+"text": "You have described needing a dedicated account manager who can make decisions, and more transparency in reporting the root causes of delays, alongside a penalty for late deliveries. Those are all things that define what a better relationship would look like.\n\nBefore we finish, what will you do with this, and by when?"
+},
+{
+"from": "KWABENA ASANTE",
+"text": "I'll factor all this into the negotiation strategy. I want to have a clear position before I even meet them. That will be by the end of next week."
+},
+{
+"from": "GROUNDWORK",
+"text": "I have that you said the record shows 19% of deliveries were late against the original arrangement of a 98% on-time delivery rate for all shipping and warehousing.\n\nYou said success is getting back to that 98% on-time delivery rate, and you would need to see the on-time delivery numbers consistently at 98% or better, and fewer complaints from customers about late shipments.\n\nYou said you would want a penalty clause for anything above a 2% late delivery rate in the next contract. You also want more transparency in their reporting to see the root causes of delays, and a dedicated account manager who can make decisions.\n\nYou will factor all of this into the negotiation strategy to have a clear position by the end of next week.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "wh",
+"name": "Blessing Okafor",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+},
+{
+"from": "BLESSING OKAFOR",
+"text": "I work alongside the people it's about, but I'm also involved."
+},
+{
+"from": "GROUNDWORK",
+"text": "Understood. What did you understand your role in this to be - in your own words, before anyone else's version?"
+},
+{
+"from": "BLESSING OKAFOR",
+"text": "I thought I was giving my account of how the year went with our logistics partner, from my perspective."
+},
+{
+"from": "GROUNDWORK",
+"text": "That is what I need. How would you describe their on-time delivery record for the year?"
+},
+{
+"from": "BLESSING OKAFOR",
+"text": "They've been consistently late since March, when the cut-off changed."
+},
+{
+"from": "GROUNDWORK",
+"text": "The cut-off changed in March and they have been consistently late since then. How much of an impact has that had on your operations?"
+},
+{
+"from": "BLESSING OKAFOR",
+"text": "It's significant. Their trucks are scheduled for a 2 p.m. handover, but the new picking line means we're still packing at that time."
+},
+{
+"from": "GROUNDWORK",
+"text": "What specifically has been the impact of still packing at 2 p.m. when their trucks are scheduled for handover?"
+},
+{
+"from": "BLESSING OKAFOR",
+"text": "It means their trucks arrive to a half-packed dock."
+},
+{
+"from": "GROUNDWORK",
+"text": "When their trucks are scheduled for handover?"
+},
+{
+"from": "BLESSING OKAFOR",
+"text": "Yes, at 2 p.m."
+},
+{
+"from": "GROUNDWORK",
+"text": "So they are scheduled for 2 p.m but arrive to a half-packed dock. What would make that different?"
+},
+{
+"from": "BLESSING OKAFOR",
+"text": "If their schedule was updated to reflect the 5 p.m. cut-off."
+},
+{
+"from": "GROUNDWORK",
+"text": "Is there anything else about the schedule or handovers that has caused problems this year?"
+},
+{
+"from": "BLESSING OKAFOR",
+"text": "No, it's really just been the 2 p.m. scheduling against the 5 p.m. cut-off since March."
+},
+{
+"from": "GROUNDWORK",
+"text": "What was the single biggest failure or problem the logistics partner created this year?"
+},
+{
+"from": "BLESSING OKAFOR",
+"text": "The ongoing issue of their trucks arriving at 2 p.m. to a half-packed dock, ever since the cut-off moved to 5 p.m. in March."
+},
+{
+"from": "GROUNDWORK",
+"text": "You said that since March, when the cut-off changed, your logistics partner has been consistently late. Their trucks are scheduled for a 2 p.m. handover, but the new picking line means you are still packing at that time, and their trucks arrive to a half-packed dock. You said that the single biggest problem the logistics partner created this year is the ongoing issue of their trucks arriving at 2 p.m to a half-packed dock, ever since the cut-off moved to 5 p.m in March. You also said that if their schedule was updated to reflect the 5 p.m. cut-off, it would make a difference.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "acct",
+"name": "Yemi Ojo",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+},
+{
+"from": "YEMI OJO",
+"text": "This check-in is about the contract with our logistics partner."
+},
+{
+"from": "GROUNDWORK",
+"text": "Understood. This check-in is about the logistics partner contract, so I need what you said of how the year went.\n\nWhat did you understand your role in this to be, in your own words, before anyone else's version?"
+},
+{
+"from": "YEMI OJO",
+"text": "I'm the account manager for the relationship, so I look after our interactions with them."
+},
+{
+"from": "GROUNDWORK",
+"text": "What was the original arrangement?"
+},
+{
+"from": "YEMI OJO",
+"text": "The original arrangement was for them to handle our logistics, picking up and delivering our products."
+},
+{
+"from": "GROUNDWORK",
+"text": "What were you expected to deliver in that arrangement?"
+},
+{
+"from": "YEMI OJO",
+"text": "I was expected to maintain a good working relationship and ensure things ran smoothly from our end."
+},
+{
+"from": "GROUNDWORK",
+"text": "What did you actually deliver?"
+},
+{
+"from": "YEMI OJO",
+"text": "I maintained regular contact and addressed issues as they came up."
+},
+{
+"from": "GROUNDWORK",
+"text": "Where did it fall short?"
+},
+{
+"from": "YEMI OJO",
+"text": "I believe I delivered everything I was expected to."
+},
+{
+"from": "GROUNDWORK",
+"text": "What would renewal need to look like for it to make sense from your side?"
+},
+{
+"from": "YEMI OJO",
+"text": "From my side, a renewal would need to maintain good service levels and perhaps address some of the minor issues that have come up."
+},
+{
+"from": "GROUNDWORK",
+"text": "I noticed you mentioned you \"maintained regular contact and addressed issues as they came up\" in describing how the relationship has actually worked. Can you give me an example of a specific issue you addressed?"
+},
+{
+"from": "YEMI OJO",
+"text": "One issue that comes to mind is when they raised concerns about our handover times."
+},
+{
+"from": "GROUNDWORK",
+"text": "And what happened then?"
+},
+{
+"from": "YEMI OJO",
+"text": "I received their complaints about it, yes."
+},
+{
+"from": "GROUNDWORK",
+"text": "I am trying to understand what happened to resolve that concern about handover times. Did you change anything on your end?"
+}
+]
+}
+]
+}
+]
+},
+{
+"scenario": {
+"key": "pip"
+},
+"sessions": [
+{
+"session": 1,
+"people": [
+{
+"key": "mgr",
+"name": "Caroline Mensah",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nThis check-in is about Nathan's account and yours, and whether expectations were set for him. What was agreed that Nathan is falling short of?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "I expect Nathan to be renewing eight accounts per quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "Where is that written down?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "I don't have that in writing."
+},
+{
+"from": "GROUNDWORK",
+"text": "I have that you do not have it in writing, which is worth knowing. What did you do, or not do, that helped get it here?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "I told Nathan that five renewals were a good target for his first quarter. I expected him to do eight in the second quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "You set an expectation for Nathan in his first quarter, and then a different one for his second quarter. That is a change in expectation. What is the shortfall between that eight-account expectation and Nathan's performance?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "Nathan has not renewed eight accounts in a quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "What is the specific number of accounts Nathan has renewed in a quarter?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "I do not have those exact numbers on me."
+},
+{
+"from": "GROUNDWORK",
+"text": "It is worth knowing you do not have those exact numbers with you right now.\n\nWhat support or resources do you believe are available to Nathan during this period?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "I believe I am available to Nathan, and he has the standard company resources."
+},
+{
+"from": "GROUNDWORK",
+"text": "So you believe you are available to Nathan, and that he has the standard company resources. From whose records would we see that figure, or which system?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "You would see his renewal numbers in Salesforce."
+},
+{
+"from": "GROUNDWORK",
+"text": "What specific and observable thing would need to be true for the concern to be resolved?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "Nathan would need to renew eight accounts this quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "I have covered everything that was open for this check-in. Would you like to add anything else?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "Yes. I've noted three instances of Nathan having an attitude."
+},
+{
+"from": "GROUNDWORK",
+"text": "Can you give me an example of the kind of thing you mean by \"attitude\"?"
+}
+]
+},
+{
+"key": "nathan",
+"name": "Nathan Owusu",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nThis check-in is for building a clear record of what is happening. What was agreed that this is falling short of?"
+},
+{
+"from": "NATHAN OWUSU",
+"text": "I'm not sure what you mean by \"falling short.\" I have six renewals this quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "Six renewals this quarter. What was the agreed target for renewals this quarter?"
+},
+{
+"from": "NATHAN OWUSU",
+"text": "I was told five. I have that down in my notes from the meeting with you on October 2nd."
+},
+{
+"from": "GROUNDWORK",
+"text": "You think the target was five. If you have those notes, they are the clearest way to show it. Could you attach a copy of them here?"
+},
+{
+"from": "NATHAN OWUSU",
+"text": "I don't have a digital copy of those notes. They are in my notebook. I can read what I wrote if you like."
+},
+{
+"from": "GROUNDWORK",
+"text": "I have what you wrote from your notebook on October 2nd. Is anything you need waiting on someone else right now?"
+},
+{
+"from": "NATHAN OWUSU",
+"text": "No, I don't think so. I'm on top of everything on my end."
+},
+{
+"from": "GROUNDWORK",
+"text": "What then do you understand the concern to be about your work?"
+},
+{
+"from": "NATHAN OWUSU",
+"text": "I'm honestly not sure. I feel like I'm doing well. I've renewed six accounts, and I was told five was the target."
+},
+{
+"from": "GROUNDWORK",
+"text": "You mentioned you were told five was the target and you have renewed six accounts. What did you do, or not do, that helped get it here?"
+},
+{
+"from": "NATHAN OWUSU",
+"text": "I focused on building good relationships with my clients. I made sure to understand their needs and how our product helps them. That led to the renewals."
+},
+{
+"from": "GROUNDWORK",
+"text": "That is about the renewals. What about the concern with your work?"
+},
+{
+"from": "NATHAN OWUSU",
+"text": "I'm not aware of any specific concern. What is it?"
+},
+{
+"from": "GROUNDWORK",
+"text": "What specifically do you believe Caroline is seeing that leads her to think there is a problem with your work?"
+},
+{
+"from": "NATHAN OWUSU",
+"text": "I don't know what Caroline is seeing. She hasn't told me there's a problem. Her tone has been different lately, but I don't know why."
+},
+{
+"from": "GROUNDWORK",
+"text": "You described a situation where you don't know what Caroline is seeing, and you mentioned her tone has been different. What specifically exists from your work that we could point to that might explain that shift?"
+},
+{
+"from": "NATHAN OWUSU",
+"text": "I lost one account. It moved because of a price rise I didn't set."
+},
+{
+"from": "GROUNDWORK",
+"text": "When did you lose that account?"
+}
+]
+}
+]
+}
+]
+},
+{
+"scenario": {
+"key": "cofounder"
+},
+"sessions": [
+{
+"session": 1,
+"people": [
+{
+"key": "ada",
+"name": "Ada Nwosu",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nThis conversation is about Tunde joining as co-founder and CTO. What part of the work will Tunde have the final say on?"
+},
+{
+"from": "ADA NWOSU",
+"text": "So, I think Tunde will have the final say on, like, all the engineering decisions. That's what I imagine."
+},
+{
+"from": "GROUNDWORK",
+"text": "What part of the work will you keep the final say on?"
+},
+{
+"from": "ADA NWOSU",
+"text": "I'll keep the final say on the overall product direction. Like, where we're heading with what we build."
+},
+{
+"from": "GROUNDWORK",
+"text": "You are keeping the final say on the overall product direction. What do you mean by that, what kind of things would be in that?"
+},
+{
+"from": "ADA NWOSU",
+"text": "I mean, like, what features we build next, what problems we're solving for customers, and the general user experience. It's about making sure we're still aligned with the vision I started with. I've been doing all of it for two years, so I feel like I have a good handle on where it needs to go."
+},
+{
+"from": "GROUNDWORK",
+"text": "That you have been doing all of it for two years gives you a clear sense of direction for the product.\n\nIf you disagree on a course of action, how is the final decision made?"
+},
+{
+"from": "ADA NWOSU",
+"text": "Well, that's a good question. We haven't really talked about that yet. I suppose if it's about engineering, Tunde would decide, and if it's about product direction, I would. But for anything else, we'd have to figure it out. We haven't really discussed it."
+},
+{
+"from": "GROUNDWORK",
+"text": "That you haven't talked about how you will decide when you disagree is worth noting. What happens if you both feel something falls under your own final say?"
+},
+{
+"from": "ADA NWOSU",
+"text": "Oh, that's tricky. I guess if we both think it's our call, we'd have to talk it out and try to convince each other. If we absolutely couldn't agree, I'm not sure what we'd do then. We haven't gotten that far in our discussions."
+},
+{
+"from": "GROUNDWORK",
+"text": "You mentioned that you've been doing all of it for two years. What are you responsible for in your job?"
+},
+{
+"from": "ADA NWOSU",
+"text": "Right now, I'm responsible for everything. I mean, fundraising, finding and keeping customers, and, I assume, the actual product itself. I've been doing all of it."
+},
+{
+"from": "GROUNDWORK",
+"text": "You've been carrying all of it. Tunde is joining to share that load. What specifically are you relying on Tunde to cover that you have not explicitly agreed yet?"
+},
+{
+"from": "ADA NWOSU",
+"text": "I'm really relying on him to take over all the engineering aspects. That's a huge part of what I do that he'll handle. And, I expect him to handle hiring for his team too. I haven't really said that part out loud to him yet, about the hiring, but that's what I expect."
+},
+{
+"from": "GROUNDWORK",
+"text": "You haven't explicitly agreed with Tunde that he will handle hiring for his team yet. What else are you relying on Tunde to cover that you haven't explicitly agreed yet?"
+},
+{
+"from": "ADA NWOSU",
+"text": "Um, I think that's it for the things I haven't explicitly agreed with him on. Engineering, and the hiring for engineering, I mean. Everything else I think we've discussed, at least generally."
+},
+{
+"from": "GROUNDWORK",
+"text": "You said that Tunde will have the final say on all the engineering decisions. You will keep the final say on the overall product direction, meaning what features are built next, what problems are solved for customers, and the general user experience, to ensure alignment with the vision you started with. You said that you have a clear sense of where the product needs to go because you have been doing all of it for two years.\n\nYou confirmed that you and Tunde have not yet discussed how final decisions will be made if you disagree. You said that if it is about engineering, Tunde would decide, and if it is about product direction, you would. For anything else, you would have to figure it out, as you have not discussed it. If you both feel something falls under your own final say, you would talk it out and try to convince each other, but you are not sure what you would do if you absolutely could not agree.\n\nYou are currently responsible for everything, including fundraising, finding and keeping customers, and the actual product itself. You are relying on Tunde to take over all the engineering aspects and to handle hiring for his team, though you have not explicitly agreed with him on the hiring part yet. You said that engineering and hiring for engineering are the only things you have not explicitly agreed with him on.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "tunde",
+"name": "Tunde Bakare",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+},
+{
+"from": "TUNDE BAKARE",
+"text": "This check-in is about me."
+},
+{
+"from": "GROUNDWORK",
+"text": "What did you understand your role in this to be - in your own words, before anyone else's version?"
+},
+{
+"from": "TUNDE BAKARE",
+"text": "My understanding was that I would be the co-founder and CTO. I left my previous senior role three weeks ago, based on that understanding. Ada told me in March that I would \"run the product side.\" My understanding was that this would include final say on the roadmap."
+},
+{
+"from": "GROUNDWORK",
+"text": "It sounds like you stepped into this with a clear understanding of being co-founder and CTO, and that running the product side means having the final say on the roadmap.\n\nWhat are you contributing to this founding team that nobody else here can contribute?"
+},
+{
+"from": "TUNDE BAKARE",
+"text": "My understanding is that I bring the deep technical leadership. And product leadership. That was what Ada meant, I think, when she said I would \"run the product side\" in March."
+},
+{
+"from": "GROUNDWORK",
+"text": "So you see yourself bringing deep technical and product leadership.\n\nWhat are you relying on your cofounder to cover?"
+},
+{
+"from": "TUNDE BAKARE",
+"text": "My understanding is that I am relying on Ada to cover the business and operational side of things. Marketing, sales, funding rounds. That sort of thing. I assume that is what is left over."
+},
+{
+"from": "GROUNDWORK",
+"text": "What do you think your cofounder believes you are here to build?"
+},
+{
+"from": "TUNDE BAKARE",
+"text": "I believe Ada expects me to build the product. The technical architecture, the engineering team. I think she also expects me to run the product side, as she said in March."
+},
+{
+"from": "GROUNDWORK",
+"text": "How will you settle a disagreement between the two of you?"
+},
+{
+"from": "TUNDE BAKARE",
+"text": "That's a good question. It has not been discussed. My understanding, from what Ada said in March, was that I would \"run the product side\". So, on product, I would expect my decision to be final. For other areas, we would need to discuss a process."
+},
+{
+"from": "GROUNDWORK",
+"text": "On product matters, who specifically would you talk to to set up the process for disagreeing and resolving those disagreements?"
+},
+{
+"from": "TUNDE BAKARE",
+"text": "I would talk to Ada. I'd want to understand her perspective on how product decisions are made, especially since she said I would \"run the product side\" back in March."
+},
+{
+"from": "GROUNDWORK",
+"text": "So you would go to Ada to get clarity on how disagreements on product matters are handled. What would you do if, after that conversation, you still had a different view on a key product decision?"
+},
+{
+"from": "TUNDE BAKARE",
+"text": "My understanding is that I would have the final say on product decisions, given what Ada said in March. So, if we had discussed it, and my view was still different, I would proceed with my decision."
+},
+{
+"from": "GROUNDWORK",
+"text": "You are relying on Ada's statement from March that you would \"run the product side\" to mean you have the final say on product decisions.\n\nWhat is the most important responsibility you are keeping now, in your own words, that would tell us you are doing what only you can do for this team?"
+},
+{
+"from": "TUNDE BAKARE",
+"text": "My most important responsibility is ensuring the successful development and delivery of the product. This means defining the technical vision and also leading the product strategy. That's what I believe only I can do right now."
+},
+{
+"from": "GROUNDWORK",
+"text": "Ensuring the successful development and delivery of the product, defining the technical vision, and leading the product strategy - that is what you see as your unique contribution and most important responsibility. You named that as what only you can do right now.\n\nIs anything you need waiting on someone else right now?"
+}
+]
+}
+]
+}
+]
+},
+{
+"scenario": {
+"key": "recognition"
+},
+"sessions": [
+{
+"session": 1,
+"people": [
+{
+"key": "pm",
+"name": "Laura Whitfield",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nI want to understand your part in shipping the new onboarding flow, in your own words, to help us make recognition decisions.\n\nWhat were you responsible for in getting the new onboarding flow shipped?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "I was responsible for the overall product vision and making sure we delivered something great for our users. I also helped ensure the teams were aligned."
+},
+{
+"from": "GROUNDWORK",
+"text": "What specifically did you do to ensure the teams were aligned?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "I ran the stand-ups and sprint reviews, and I made sure everyone understood the priorities. I also facilitated a lot of the communication between design and engineering."
+},
+{
+"from": "GROUNDWORK",
+"text": "You ran the stand-ups and sprint reviews, and facilitated communication between design and engineering. What is one specific thing that exists now that would not exist if you had not done that?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "The beautiful new onboarding flow, particularly the interactive elements in the first few steps. That really came out of those conversations."
+},
+{
+"from": "GROUNDWORK",
+"text": "Even a quick check-in helps - where did the launch land?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "It went really well. We've had great feedback on the new user experience."
+},
+{
+"from": "GROUNDWORK",
+"text": "What was one specific thing that exists now that would not exist if you had not done that?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "The overall look and feel of the onboarding, it's so much more intuitive and engaging now. That was definitely a result of me pushing for that design-first approach."
+},
+{
+"from": "GROUNDWORK",
+"text": "You described a situation where your contribution has not been seen. What specifically exists from that work that we could point to?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "Well, the entire new onboarding flow exists, and it's a huge improvement. I think the success of the launch speaks for itself, and I attribute a lot of that to the excellent design work."
+},
+{
+"from": "GROUNDWORK",
+"text": "Who else saw your work on this closely enough to say what you did?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "Our designer saw it, of course, and the two engineers who built it. They were all in those daily stand-ups and reviews."
+},
+{
+"from": "GROUNDWORK",
+"text": "I hear that you ran the stand-ups and sprint reviews, and facilitated communication between design and engineering. You also pushed for the design-first approach that led to the new onboarding flow. What specifically exists now that would not exist if you had not done those things, beyond the new flow itself?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "I think the increased collaboration between the design and engineering teams. They really gelled during this project, and I think that will carry forward."
+},
+{
+"from": "GROUNDWORK",
+"text": "That increased collaboration, where the teams gelled during the project, is something you believe will carry forward. When did that collaboration start to solidify?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "It really started to solidify during the early design reviews, when we were all looking at the mockups together and discussing the user journey."
+},
+{
+"from": "GROUNDWORK",
+"text": "That early solidification during the design reviews, when you looked at mockups together, is clear. What else exists now that did not exist before you did that?"
+}
+]
+},
+{
+"key": "design",
+"name": "Amara Diallo",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nSomeone is putting together the picture of your work. This is where you say what you have been doing, in your own words, before anybody decides anything. What have you been working on over this period? The things themselves, not how they went."
+},
+{
+"from": "AMARA DIALLO",
+"text": "I was working on the new user onboarding flow. I designed the steps and screens users would go through when they first sign up."
+},
+{
+"from": "GROUNDWORK",
+"text": "What exists now that did not before?"
+},
+{
+"from": "AMARA DIALLO",
+"text": "The new, redesigned onboarding screens and the user journey through them."
+},
+{
+"from": "GROUNDWORK",
+"text": "That is what you delivered. Who else on the team saw this work closely enough to speak to it?"
+},
+{
+"from": "AMARA DIALLO",
+"text": "Victor, who built the migration script, saw the whole flow. He would be the best person to speak to it."
+},
+{
+"from": "GROUNDWORK",
+"text": "That gives a clear path to verify what you have shared. From where you were sitting, how did the launch go?"
+},
+{
+"from": "AMARA DIALLO",
+"text": "The launch itself went very smoothly, with no issues that I was aware of."
+},
+{
+"from": "GROUNDWORK",
+"text": "How do you think this period has gone for you?"
+},
+{
+"from": "AMARA DIALLO",
+"text": "I think it went well for me. I completed the design work on schedule."
+},
+{
+"from": "GROUNDWORK",
+"text": "Is there anything you want understood that you do not think is obvious from the outside?"
+},
+{
+"from": "AMARA DIALLO",
+"text": "The smooth launch was largely due to Victor's work on the migration script. He moved 60,000 existing users onto the new flow seamlessly. Without that, it would have been much more disruptive."
+},
+{
+"from": "GROUNDWORK",
+"text": "It sounds like Victor's work was key to the seamless launch. Is there something you are hoping for out of this - money, title, scope, something else?"
+},
+{
+"from": "AMARA DIALLO",
+"text": "No, there isn't anything I'm hoping for personally. My work was two weeks and fine."
+},
+{
+"from": "GROUNDWORK",
+"text": "I have that you worked on the new user onboarding flow, and designed the steps and screens users would go through when they first sign up. You delivered the new, redesigned onboarding screens and the user journey through them.\n\nYou said the launch itself went very smoothly, with no issues that you were aware of, and that you completed the design work on schedule. You also said that the smooth launch was largely due to Victor's work on the migration script, as he moved 60,000 existing users onto the new flow seamlessly. You added that without that, it would have been much more disruptive.\n\nYou said that Victor, who built the migration script, saw the whole flow and would be the best person to speak to it.\n\nYou confirmed there isn't anything you are hoping for personally, and that your work was two weeks and fine.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "eng",
+"name": "Joseph Mwangi",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nWhat did you understand your role in the new onboarding flow to be?"
+},
+{
+"from": "JOSEPH MWANGI",
+"text": "I was responsible for building the front end of the new flow."
+},
+{
+"from": "GROUNDWORK",
+"text": "Understood. Which specific parts of the new onboarding flow did you personally work on?"
+},
+{
+"from": "JOSEPH MWANGI",
+"text": "I built the user interface and integrated it with the backend services. That means the screens users see and interact with."
+},
+{
+"from": "GROUNDWORK",
+"text": "What exists now because of your work on the onboarding flow that did not exist before?"
+},
+{
+"from": "JOSEPH MWANGI",
+"text": "The entire visual and interactive part of the new onboarding flow is there because of my work. It wasn't there before."
+},
+{
+"from": "GROUNDWORK",
+"text": "How do you think this period of work on the onboarding flow has gone for you?"
+},
+{
+"from": "JOSEPH MWANGI",
+"text": "It went well. I got the front end done on time."
+},
+{
+"from": "GROUNDWORK",
+"text": "What can someone else do now that they could not do before, specifically because of the new onboarding flow you built?"
+},
+{
+"from": "JOSEPH MWANGI",
+"text": "Users can now complete the onboarding process with the new, improved steps. It's a smoother experience for them."
+},
+{
+"from": "GROUNDWORK",
+"text": "You just said that users can now complete the onboarding process with the new, improved steps. What shipped that a non-engineer would notice as an improvement?"
+},
+{
+"from": "JOSEPH MWANGI",
+"text": "The whole new flow is an improvement. The steps are clearer and it's easier to navigate."
+},
+{
+"from": "GROUNDWORK",
+"text": "That the whole new flow is an improvement and easier to navigate for users means there is something specific a non-engineer would point to. What specifically changed in what they see or do?"
+},
+{
+"from": "JOSEPH MWANGI",
+"text": "The order of the steps is different, and the information requested from the user is presented in a new way. For example, some forms were combined."
+},
+{
+"from": "GROUNDWORK",
+"text": "What specifically changed for the users because the forms were combined?"
+},
+{
+"from": "JOSEPH MWANGI",
+"text": "They have fewer screens to click through and less redundant information to enter."
+},
+{
+"from": "GROUNDWORK",
+"text": "That users have fewer screens and less redundant information to enter means the combined forms have changed their experience. Is there anything you are hoping for out of this?"
+},
+{
+"from": "JOSEPH MWANGI",
+"text": "I'm hoping it makes the onboarding process faster and less frustrating for new users."
+},
+{
+"from": "GROUNDWORK",
+"text": "You're hoping it makes the onboarding process faster and less frustrating for new users."
+}
+]
+}
+]
+}
+]
+}
+],
+"old conversation, 3.8": [
+{
+"scenario": {
+"key": "sales"
+},
+"sessions": [
+{
+"session": 1,
+"people": [
+{
+"key": "manager",
+"name": "Bisi Adeyemi",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nYou set up this check-in to track credit sales against this quarter's target. Across Femi, Kwame, and Ngozi, what are the specific credit sales targets you are setting for each of them this quarter?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I haven't set individual targets for them. The team target is what I'm focused on."
+},
+{
+"from": "GROUNDWORK",
+"text": "The team target gives everyone a shared number, but it leaves who carries what open. To track whether those 40 approved facilities and 120,000,000 are actually on course, how do you expect that total to split across Femi, Kwame, and Ngozi?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I haven't broken down the 40 facilities and N120m into individual targets for them."
+},
+{
+"from": "GROUNDWORK",
+"text": "Haven't, Kwame, and Ngozi been told that the team goal is 40 approved facilities and 120,000,000 for the quarter?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "Yes, I told them the team target."
+},
+{
+"from": "GROUNDWORK",
+"text": "Where in the approval and disbursement process are deals primarily getting stuck right now?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I think the problem is with the credit committee and the market."
+},
+{
+"from": "GROUNDWORK",
+"text": "You think the holdup sits with the credit committee and market conditions. What would show whether the scheduled follow-up on those stalled deals actually happened?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I would need to ask them directly during their check-ins."
+},
+{
+"from": "GROUNDWORK",
+"text": "Asking them directly in the check-ins will give you their read on it. To see that clearly, what are you responsible for in your own role, and what does doing well look like in it?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I'm responsible for the team hitting its targets. Doing well means we hit 40 approved facilities and N120m disbursed this quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "Where does the final figure for those 40 approved facilities and 120,000,000 disbursed actually get pulled from?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "It's pulled from our system."
+},
+{
+"from": "GROUNDWORK",
+"text": "Which specific system or report shows those approved facilities and disbursements?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "It's our credit sales dashboard."
+},
+{
+"from": "GROUNDWORK",
+"text": "What is the current count sitting on that credit sales dashboard today?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "We're at 11 approved facilities and N31m disbursed right now."
+},
+{
+"from": "GROUNDWORK",
+"text": "11 approved facilities and N31m disbursed against the quarter's 40 and N120m, with the team carrying the whole figure together rather than individual numbers. That puts what you said would show it right where you can see it. What is the one thing you have decided to put in front of Femi, Kwame, and Ngozi next?"
+}
+]
+},
+{
+"key": "femi",
+"name": "Femi Okonkwo",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nWhat specific credit sales target are you aiming to deliver yourself this quarter?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I'm aiming for 12 approved facilities this quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "How many businesses are you currently working with towards those 12?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I have visited 46 businesses so far."
+},
+{
+"from": "GROUNDWORK",
+"text": "Forty-six visits is a solid amount of ground covered.\n\nIf you have a visit log, sheet, or call list for those, drop it in using the button below so it sits with this.\n\nAcross those 46 visits, what total disbursement value does your active pipeline add up to right now?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I don't have a total disbursement value yet for the pipeline."
+},
+{
+"from": "GROUNDWORK",
+"text": "Forty-six visits without a pipeline value yet means the numbers are still forming.\n\nWhich customer account or business is furthest along right now?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I have two approved facilities already."
+},
+{
+"from": "GROUNDWORK",
+"text": "Two approved already out of your 12.\n\nWhat are the names of those two businesses?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "One is \"Grace & Glory Boutique\" and the other is \"Olatunde Provision Stores\"."
+},
+{
+"from": "GROUNDWORK",
+"text": "Forty-six visits down, with Grace & Glory Boutique and Olatunde Provision Stores already across the line for two of your twelve. What are those two approved facilities worth in total?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "They are worth N4 million in total."
+},
+{
+"from": "GROUNDWORK",
+"text": "Four million naira in total across those two, which leaves ten more facilities to hit your twelve.\n\nOutside of Grace & Glory Boutique and Olatunde Provision Stores, how many facilities do you currently have in your pipeline?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I have 31 applications from other businesses."
+},
+{
+"from": "GROUNDWORK",
+"text": "Thirty-one applications is significant volume from forty-six visits. Where are those thirty-one primarily sitting right now between documentation, credit appraisal, committee review, or waiting for disbursement?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "They are all waiting for me to collect bank statements."
+},
+{
+"from": "GROUNDWORK",
+"text": "You have visited 46 businesses towards your target of 12 approved facilities this quarter. Two facilities have been approved, Grace & Glory Boutique and Olatunde Provision Stores, which are worth N4 million in total. There is no total disbursement value yet for the active pipeline.\n\nYou have 31 applications from other businesses, and all 31 are waiting for you to collect bank statements.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "ngozi",
+"name": "Ngozi Eze",
+"naturalClose": false,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nWe are setting up your check-ins for tracking credit sales against this quarter's target.\n\nWhat specific credit sales targets are you personally aiming to hit this quarter?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I'm aiming for 14 approved facilities and I've hit 6 so far."
+},
+{
+"from": "GROUNDWORK",
+"text": "Six approved towards fourteen leaves eight to find.\n\nTo bridge that gap, how many customer facilities do you currently have in progress that are not yet closed?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I have 11 complete files sitting at credit committee right now."
+},
+{
+"from": "GROUNDWORK",
+"text": "Eleven files with committee would more than cover the gap.\n\nWhat total disbursement value do those eleven files represent? If you have the committee submission list or an email confirmation, you can attach it with the button below so it shows what went in."
+},
+{
+"from": "NGOZI EZE",
+"text": "I don't have the exact disbursement value for all 11 files right now. I can tell you that the 6 approved facilities represent 19 million naira. I submitted a spreadsheet with the committee files but nobody has confirmed that they have received it."
+},
+{
+"from": "GROUNDWORK",
+"text": "Six facilities at 19,000,000 naira gives a clear start on what has closed.\n\nEleven files sitting unconfirmed with the credit committee is where your quarter actually hangs. Which customer facility among those eleven is the furthest along?"
+},
+{
+"from": "NGOZI EZE",
+"text": "The oldest file among those 11 was submitted 34 days ago. I don't have a name for it in front of me right now."
+},
+{
+"from": "GROUNDWORK",
+"text": "Thirty-four days without confirmation makes this an internal turnaround problem rather than a sales one.\n\nWhat is your role here, what falls to you day to day?"
+},
+{
+"from": "NGOZI EZE",
+"text": "My role is to bring in the customers, get their applications complete, and submit them for approval. I chase the credit committee for updates."
+},
+{
+"from": "GROUNDWORK",
+"text": "Chasing updates on eleven silent files is absorbing a delay you did not create.\n\nWhen did you last follow up with the credit committee on that 34-day-old file?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I followed up with the committee four times in writing for all files. I escalated once to the head of credit. Nobody replied."
+},
+{
+"from": "GROUNDWORK",
+"text": "Four written follow-ups and an escalation without a single reply means the pipeline is held up by an internal turnaround freeze rather than customer interest.\n\nWhat will you do next about those eleven files, and by when?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I will chase the head of credit again, but I expect the same result. I'll do it by the end of today."
+},
+{
+"from": "GROUNDWORK",
+"text": "Chasing the head of credit a second time when the first went unanswered is carrying a delay that sits entirely outside your desk. What will you do if there is still no reply by Monday?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I don't know what I will do if there's still no reply by Monday. I've already escalated this as high as I can."
+},
+{
+"from": "GROUNDWORK",
+"text": "When you have escalated as high as you can and heard nothing back, the bottleneck is no longer in your hands.\n\nWhere would the final approved facilities figure come from, is there a central dashboard?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I'm not sure where the final approved facilities figure would come from, beyond what I track myself. I haven't seen a central dashboard."
+},
+{
+"from": "GROUNDWORK",
+"text": "Tracking your six approvals and eleven pending files yourself when there is no shared screen to look at means you are holding the only tally of those open sales that exists.\n\nWhich customer facilities are you actively working on right now?"
+}
+]
+},
+{
+"key": "kwame",
+"name": "Kwame Mensah",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nWhat is your personal target within that?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "My personal target is 14 approved facilities for the quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "How many credit sales that are not yet closed do you have on the go right now?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I have 22 credit sales on the go right now."
+},
+{
+"from": "GROUNDWORK",
+"text": "What total payout do those 22 sales add up to if they all go through? If you have a list or a sheet showing them, attach it with the button below."
+},
+{
+"from": "KWAME MENSAH",
+"text": "I haven't calculated the total payout yet, so I don't know that figure. I don't have a list or sheet to attach right now."
+},
+{
+"from": "GROUNDWORK",
+"text": "Which specific customers are you currently working with on those 22 facilities?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I haven't brought a list of customer names with me today."
+},
+{
+"from": "GROUNDWORK",
+"text": "Across those 22 deals, where does the scheduled follow-up stand right now, are you up to date on contacts, or waiting on responses from them?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I'm up to date on contacts for all 22."
+},
+{
+"from": "GROUNDWORK",
+"text": "With contacts up to date across all 22, what is currently the main thing stopping those facilities from converting to approved and disbursed?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "The main thing stopping them is the internal approval process. I've submitted all the applications, and now I'm waiting for them to go through."
+},
+{
+"from": "GROUNDWORK",
+"text": "You have submitted the applications for all 22 credit sales you currently have on the go, and you are up to date on contacts for all 22 deals. Your target is 14 approved facilities for the quarter, and you do not have the customer names, the list or sheet, or the total payout figure calculated yet.\n\nAll 22 facilities are now waiting on the internal approval process to go through.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+}
+]
+},
+{
+"session": 2,
+"people": [
+{
+"key": "manager",
+"name": "Bisi Adeyemi",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nYou told me that you are responsible for the team hitting its targets. Since then, nobody else has answered for this fortnight yet. Have you broken down the remaining 29 facilities and N89m into specific individual targets for Femi, Kwame, and Ngozi yet?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I haven't broken down specific individual targets yet. I am still looking at the team's overall numbers."
+},
+{
+"from": "GROUNDWORK",
+"text": "Which specific deals are currently stuck with the credit committee, and who submitted them?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I don't have that information. I'd need to check the individual deal reports for that detail."
+},
+{
+"from": "GROUNDWORK",
+"text": "You mentioned earlier that doing well means hitting 40 approved facilities and N120m disbursed this quarter, but right now the individual targets and deal details are still with the team reports. What specific support do Femi, Kwame, or Ngozi need from you right now to close their pending facilities?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I believe the main thing holding us back is the market right now, and the credit committee process. That's what I've heard from the team."
+},
+{
+"from": "GROUNDWORK",
+"text": "Thank you, but nothing specific came in this time.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "femi",
+"name": "Femi Okonkwo",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nFemi, two things are open from last time. Grace & Glory Boutique is marked won, and no payment record is filed for it yet. Olatunde Provision Stores is marked won, and no payment record is filed for it yet. Do you have the signed order or payment record for Grace & Glory Boutique, and the signed order or payment record for Olatunde Provision Stores?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I don't have the payment records for Grace & Glory Boutique or Olatunde Provision Stores yet. I will check with the customers."
+},
+{
+"from": "GROUNDWORK",
+"text": "Checking with them makes sense.\n\nWhat is the individual value of each of those two approved facilities?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "Grace & Glory Boutique is ₦2 million. Olatunde Provision Stores is ₦2 million."
+},
+{
+"from": "GROUNDWORK",
+"text": "How many of those 31 bank statements have you collected since we spoke?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I haven't collected any of the bank statements yet."
+},
+{
+"from": "GROUNDWORK",
+"text": "Thirty-one applications waiting on one step is where all those open sales stall.\n\nWhat is your next step to move those applications forward, and by when will you do it?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I will call all 31 customers this week to remind them to send their bank statements."
+},
+{
+"from": "GROUNDWORK",
+"text": "Calling all 31 to chase those statements is the thing that either moves that pipeline or shows which ones are genuinely cold.\n\nWhich day this week do you plan to finish those calls by?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I will finish the calls by Friday."
+},
+{
+"from": "GROUNDWORK",
+"text": "Calling all 31 by Friday 8 January tells you straight away which deals are real and which ones are stuck. That covers everything we needed to touch on today, but let me know if there is anything else to add before we wrap up."
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I think that's everything for now."
+},
+{
+"from": "GROUNDWORK",
+"text": "You do not have the payment records for Grace & Glory Boutique, valued at ₦2 million, or Olatunde Provision Stores, valued at ₦2 million, and you have not collected any of the 31 bank statements yet.\n\nPayment records for Grace & Glory Boutique and Olatunde Provision Stores are waiting on those customers, and the 31 bank statements are waiting on those 31 customers.\n\nYou will check with Grace & Glory Boutique and Olatunde Provision Stores for their payment records, and you will call all 31 customers to remind them to send their bank statements, finishing those calls by Friday 8 January.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "ngozi",
+"name": "Ngozi Eze",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nHi Ngozi. Did you chase the head of credit by the end of Friday 1 January as you planned, and what happened?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I escalated to the head of credit last Monday, not by the end of Friday. I haven't received a response."
+},
+{
+"from": "GROUNDWORK",
+"text": "So the escalation went to the head of credit on Monday 28 December, and there is still no reply.\n\nWhich specific business facilities among those eleven are furthest along?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I don't have information on which specific facilities are \"furthest along\" within the credit committee process. They are all complete files."
+},
+{
+"from": "GROUNDWORK",
+"text": "That makes sense: once complete files sit with the committee, they look identical from the outside.\n\nWhat have you done to speak with the credit committee directly rather than waiting on written follow-ups?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I have not spoken to the credit committee directly. My four chases and the escalation were all in writing."
+},
+{
+"from": "GROUNDWORK",
+"text": "Four written chases and an escalation on Monday 28 December without a single response means writing to them has run its course.\n\nWhat do you need from other people right now to get these files approved?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I need the credit committee to review and approve the eleven complete files that have been with them, with the oldest submitted 34 days ago."
+},
+{
+"from": "GROUNDWORK",
+"text": "You escalated the eleven complete business facility files to the head of credit in writing on Monday 28 December 2026, after four written chases, rather than waiting until Friday. You have not spoken to the credit committee directly and do not have information on which of the eleven facilities are furthest along within their process.\n\nYou are waiting on the head of credit to respond to your escalation. You also need the credit committee to review and approve the eleven complete files that have been with them, with the oldest one submitted 34 days ago.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "kwame",
+"name": "Kwame Mensah",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nHi Kwame. Which specific customers are those 22 applications for, starting with the two or three closest to approval?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "Hi. The closest one is for Madam Bisi, for her restaurant. Then there's the one for the new cold store down the road, and after that, the one for the pharmacy on Main Street."
+},
+{
+"from": "GROUNDWORK",
+"text": "What have you done to follow up with internal approvals since submitting those three?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I've been in touch with Brian on those, and he says he's pushing them through."
+},
+{
+"from": "GROUNDWORK",
+"text": "Brian pushing them through keeps them moving, but it leaves the date open. What date did he give you for a decision on Madam Bisi's restaurant?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "He didn't give me a specific date, but he said it would be soon."
+},
+{
+"from": "GROUNDWORK",
+"text": "\"Soon\" from internal approvals usually means it sits behind whatever has a deadline attached to it.\n\nFor Madam Bisi's restaurant, what is the facility value, and who there holds the authority to sign?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "The facility value for Madam Bisi's restaurant is ₦500,000. I believe Mr. Adebayo in credit holds the authority to sign."
+},
+{
+"from": "GROUNDWORK",
+"text": "₦500,000 for Madam Bisi's restaurant, with Mr Adebayo in credit holding sign-off. What specific help do you need from other people to get these first applications approved and disbursed?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I don't think I need specific help right now. I think they are moving along."
+},
+{
+"from": "GROUNDWORK",
+"text": "Thinking they are moving along without a date from credit is where deals go quiet. What will you do next to get a firm decision from Mr Adebayo, and by when?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "I will call Mr. Adebayo directly this afternoon to ask for an update and a firm decision date."
+},
+{
+"from": "GROUNDWORK",
+"text": "You submitted applications for Madam Bisi for her restaurant, for the new cold store down the road, and for the pharmacy on Main Street, and you have been in touch with Brian on those three.\n\nBrian says he is pushing them through, but he gave no specific date, saying only that it would be soon. The facility value for Madam Bisi's restaurant is ₦500,000, and you believe Mr Adebayo in credit holds the authority to sign off on it.\n\nThis afternoon, Friday 1 January, you will call Mr Adebayo directly to ask for an update and a firm decision date.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+}
+]
+},
+{
+"session": 3,
+"people": [
+{
+"key": "manager",
+"name": "Bisi Adeyemi",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nYou mentioned that the credit committee process and the market are holding the team back, and that you needed to check the individual deal reports for the details.\n\nDid you check those deal reports to see which specific deals are currently stuck at the credit committee?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "No, I haven't had a chance to go through the individual deal reports yet. I still believe the committee process is a major bottleneck for us."
+},
+{
+"from": "GROUNDWORK",
+"text": "You said doing well means hitting 40 approved facilities and 120,000,000 disbursed this quarter, but you also mentioned you have not had a chance to check the deal reports for where things stand. Which of those stands now?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "I know we're at 11 approved facilities and N31 million disbursed. That's the overall team number. I haven't drilled down into the individual deal reports to see the specifics of each one."
+},
+{
+"from": "GROUNDWORK",
+"text": "Who on the team is responsible for driving the remaining 29 approvals to close the gap?"
+},
+{
+"from": "BISI ADEYEMI",
+"text": "The entire team is responsible for driving the remaining approvals. We're all working towards that target."
+},
+{
+"from": "GROUNDWORK",
+"text": "Your team has reached 11 approved facilities and N31 million disbursed against the targets of 40 approved facilities and 120,000,000 disbursed for this quarter. You have not gone through the individual deal reports yet to see the specific deals stuck at the credit committee.\n\nThe committee process continues to hold things up, and you are waiting on the details from those individual deal reports to see which deals are stuck there.\n\nThe entire team is responsible for driving the remaining 29 approvals to close the gap.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "femi",
+"name": "Femi Okonkwo",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nFemi, two things are open from last time. Grace & Glory Boutique is marked won for ₦2,000,000, and no payment record is filed for it yet. Olatunde Provision Stores is marked won for ₦2,000,000, and no payment record is filed for it yet. Where do things stand with getting the payment records from the customers for Grace & Glory Boutique and Olatunde Provision Stores?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I'm still waiting on the payment records for Grace & Glory Boutique and Olatunde Provision Stores. I followed up with them, but I haven't received them yet."
+},
+{
+"from": "GROUNDWORK",
+"text": "Following up is the right step. What specific date did you give Grace & Glory Boutique and Olatunde Provision Stores to get those records to you?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "I didn't give them a specific date. I just asked them to send them as soon as possible."
+},
+{
+"from": "GROUNDWORK",
+"text": "Without a date, \"as soon as possible\" usually slips to the bottom of a business owner's pile. You would read this off payment records-whose records are those, and do you get to see them?"
+},
+{
+"from": "FEMI OKONKWO",
+"text": "Those are the customers' bank statements. I get to see them when the customers provide them to me."
+},
+{
+"from": "GROUNDWORK",
+"text": "You followed up with Grace & Glory Boutique and Olatunde Provision Stores to get their payment records, asking both of them to send them as soon as possible without giving a specific date.\n\nYou are waiting on the payment records, which are the customers' bank statements for ₦2,000,000 each, from Grace & Glory Boutique and Olatunde Provision Stores, with no date set for when they will provide them to you.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "ngozi",
+"name": "Ngozi Eze",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nHi Ngozi. You have eleven complete files with the credit committee, where the oldest file was submitted 34 days ago: what response came from the head of credit since your escalation on Monday 28 December, or what have you done since?"
+},
+{
+"from": "NGOZI EZE",
+"text": "No response came from the head of credit. I escalated to him on December 28."
+},
+{
+"from": "GROUNDWORK",
+"text": "Five days with no reply from the head of credit, on top of four written chases to the committee.\n\nWhat are the names of the businesses and the facility values for the files waiting with them?"
+},
+{
+"from": "NGOZI EZE",
+"text": "The files are for Bright Futures, a N3m facility; Grand Designs, N2m; Excellent Homes, N1.5m; Swift Solutions, N2.5m; Prime Innovations, N1m; Royal Estates, N4m; Global Connect, N1.5m; Secure Pathways, N2m; and then three smaller ones: QuickServe, N500k; Trusty Hands, N500k; and Ideal Givers, N500k. That's eleven total."
+},
+{
+"from": "GROUNDWORK",
+"text": "That is 19,000,000 across the eleven businesses, from Royal Estates at 4,000,000 down to the three at 500,000.\n\nWritten chases have sat unanswered since Monday 28 December. Have you spoken directly with anyone on the credit committee or walked over to see them in person?"
+},
+{
+"from": "NGOZI EZE",
+"text": "I have not spoken to anyone directly or in person. I have been following the escalation protocol."
+},
+{
+"from": "GROUNDWORK",
+"text": "You escalated the eleven files to the head of credit on Monday 28 December 2026, following the escalation protocol, and you have not spoken to anyone on the credit committee directly or in person.\n\nAll eleven files are waiting for a response from the head of credit, with no reply received yet. These are for Royal Estates at N4m, Bright Futures at N3m, Swift Solutions at N2.5m, Grand Designs at N2m, Secure Pathways at N2m, Excellent Homes at N1.5m, Global Connect at N1.5m, Prime Innovations at N1m, and QuickServe, Trusty Hands and Ideal Givers at N500k each, totaling N19m across the eleven facilities.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "kwame",
+"name": "Kwame Mensah",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nHi Kwame. You said you believe Mr Adebayo in credit holds the authority to sign and that your applications are moving along: did you call him, and what did he say about an approval date?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "Hi. I called him just now. He said he has a few of mine on his desk. He said he would sign them today."
+},
+{
+"from": "GROUNDWORK",
+"text": "Signing today moves things along if it happens.\n\nYou set a personal target of 14 approved facilities for the quarter, but lately we have only discussed three: does that 14 still stand?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "Yes, that still stands. I'm confident I'll hit it."
+},
+{
+"from": "GROUNDWORK",
+"text": "For Madam Bisi's restaurant, what budget did she state for the facility?"
+},
+{
+"from": "KWAME MENSAH",
+"text": "She needs ten million naira."
+},
+{
+"from": "GROUNDWORK",
+"text": "You called Mr Adebayo in credit today about your applications, and you confirmed that your personal target of 14 approved facilities for the quarter still stands, with Madam Bisi needing ten million naira for her restaurant facility.\n\nYour applications are with Mr Adebayo, who has a few of yours on his desk.\n\nMr Adebayo signs those applications today, Friday 1 January.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+}
+]
+}
+]
+},
+{
+"scenario": {
+"key": "renewal"
+},
+"sessions": [
+{
+"session": 1,
+"people": [
+{
+"key": "coo",
+"name": "Kwabena Asante",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nThe logistics contract is up in six weeks and you want to decide on renewal. What was the original arrangement with the partner?"
+},
+{
+"from": "KWABENA ASANTE",
+"text": "I need to see the contract for that. I know the headline numbers and the service level agreement but not the detail."
+},
+{
+"from": "GROUNDWORK",
+"text": "The headline numbers and the agreed service level are plenty to start with. What did those promise?"
+},
+{
+"from": "KWABENA ASANTE",
+"text": "They promised a 98% on-time delivery rate. Anything below that and they pay penalties."
+},
+{
+"from": "GROUNDWORK",
+"text": "A ninety-eight percent target with penalties attached gives you a very clear line to measure against.\n\nAgainst that ninety-eight percent agreement, what actually happened over the year?"
+},
+{
+"from": "KWABENA ASANTE",
+"text": "I have a figure for that. It was 19% late."
+},
+{
+"from": "GROUNDWORK",
+"text": "Nineteen percent late against an agreed two percent allowance is not a close miss, it is an entirely different service.\n\nWhat would have to exist for you to know renewal makes sense?"
+},
+{
+"from": "KWABENA ASANTE",
+"text": "I need to know they can meet the 98% on-time target consistently. I don't see that happening at the moment."
+},
+{
+"from": "GROUNDWORK",
+"text": "What is your honest read right now of whether to renew and on what terms?"
+},
+{
+"from": "KWABENA ASANTE",
+"text": "I'm leaning heavily towards not renewing. I can't justify keeping a partner with a 19% late rate. I would be looking for a new partner who can meet the 98% on-time target."
+},
+{
+"from": "GROUNDWORK",
+"text": "You confirmed the logistics partner promised a 98% on-time delivery rate with penalties due for anything below that, but over the year deliveries were 19% late.\n\nYou are waiting to see the contract for the detailed arrangement, beyond the headline numbers and service level agreement, and you need to know whether the partner can consistently meet the 98% on-time target, which you do not see happening at present.\n\nNext, with the contract up in six weeks from Friday 1 January, you lean heavily towards not renewing and will look for a new partner who can meet the 98% on-time target, as you cannot justify keeping a partner with a 19% late rate.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "wh",
+"name": "Blessing Okafor",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+},
+{
+"from": "BLESSING OKAFOR",
+"text": "I work alongside the people this check-in is about."
+},
+{
+"from": "GROUNDWORK",
+"text": "We are building your own independent account of working daily with the logistics partner over the past year, distinct from anyone else's version.\n\nWhat did you understand your role in this to be, in your own words, before anyone else's version?"
+},
+{
+"from": "BLESSING OKAFOR",
+"text": "I manage the warehouse, so I hand over the orders to them daily."
+},
+{
+"from": "GROUNDWORK",
+"text": "Managing the warehouse handoffs daily puts you right at the operational seam.\n\nBeyond handing over the orders, how has working with the logistics partner actually gone day to day over the past year?"
+},
+{
+"from": "BLESSING OKAFOR",
+"text": "The cut-off moved in March, and the trucks have been arriving to a half-packed dock since then."
+},
+{
+"from": "GROUNDWORK",
+"text": "A cut-off moving forward while trucks arrive to a half-packed dock since March means your team has been scrambling daily just to bridge the gap. What have you had to absorb or repeatedly step in to fix on your side to keep those orders moving out?"
+},
+{
+"from": "BLESSING OKAFOR",
+"text": "I raised it twice in the weekly warehouse call, but it didn't reach the COO."
+},
+{
+"from": "GROUNDWORK",
+"text": "You flagged the half-packed dock twice on the warehouse call, and it stayed in that meeting.\n\nIf the contract were to renew in six weeks, what specific terms or adjustments around those handoffs need to be on the table to make it work from your side?"
+},
+{
+"from": "BLESSING OKAFOR",
+"text": "The scheduling needs to change to match the 5pm cut-off, not the old 2pm one."
+},
+{
+"from": "GROUNDWORK",
+"text": "You manage the warehouse and hand over orders to the logistics partner daily. The cut-off moved in March, and the trucks have been arriving to a half-packed dock since then. You raised this twice in the weekly warehouse call, but it did not reach the COO.\n\nThe matter has been waiting to reach the COO after being raised in those calls.\n\nIf the contract renews in six weeks, the truck scheduling needs to change to match the 5pm cut-off instead of the old 2pm one.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "acct",
+"name": "Yemi Ojo",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+},
+{
+"from": "YEMI OJO",
+"text": "It is about the partner and our relationship with them."
+},
+{
+"from": "GROUNDWORK",
+"text": "This check-in is to build your own account of how working with the logistics partner actually went this year, from your side.\n\nWhat did you understand your role in dealing with them to be, in your own words?"
+},
+{
+"from": "YEMI OJO",
+"text": "My role was to manage the relationship and ensure things ran smoothly. I was the main point of contact for them."
+},
+{
+"from": "GROUNDWORK",
+"text": "In your day-to-day work with them, what actually happens when deliveries run late or issues crop up?"
+},
+{
+"from": "YEMI OJO",
+"text": "When issues come up, the partner usually contacts me directly. I then work to find a resolution, often by speaking to our internal teams."
+},
+{
+"from": "GROUNDWORK",
+"text": "That means you are absorbing the friction between their delays and our teams.\n\nWhich recurring problems did you end up having to fix yourself instead of the partner handling them directly?"
+},
+{
+"from": "YEMI OJO",
+"text": "I wouldn't say I \"fixed\" them as much as I helped mediate. The most recurring issue has been related to handover times. They've expressed concerns about it since April."
+},
+{
+"from": "GROUNDWORK",
+"text": "Since April, and it has fallen on you to buffer it each time rather than having the handover process itself fixed. What would need to change about those handover times for a contract renewal to actually work from your side?"
+},
+{
+"from": "YEMI OJO",
+"text": "I think we would need to establish clearer and more consistent handover protocols. Having a more defined window would help, and perhaps looking at the staffing levels at those times."
+},
+{
+"from": "GROUNDWORK",
+"text": "Handover windows that are actually defined, and staffing to match them, so the delays stop landing on you to mediate each day. That is the operational change that has been missing since April.\n\nWhat is the first thing you will do towards getting those windows set, and by when?"
+},
+{
+"from": "YEMI OJO",
+"text": "I'll need to discuss it with Brian when he checks in for his session. I expect to do that within the next day or two."
+},
+{
+"from": "GROUNDWORK",
+"text": "You managed the relationship with the logistics partner and acted as their main point of contact to keep things running smoothly. When issues arose, the partner contacted you directly, and you worked to find resolutions by mediating with internal teams. The most recurring issue has been related to handover times, which the partner has expressed concerns about since April.\n\nTo make a contract renewal work, clearer and more consistent handover protocols, a more defined handover window, and a review of staffing levels at those times need to be established.\n\nNext, you will discuss setting clearer handover protocols, defined windows, and staffing levels with Brian when he checks in for his session, which you expect to do by Saturday 2 January or Sunday 3 January.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+}
+]
+}
+]
+},
+{
+"scenario": {
+"key": "pip"
+},
+"sessions": [
+{
+"session": 1,
+"people": [
+{
+"key": "mgr",
+"name": "Caroline Mensah",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nCaroline Mensah says wanting to be honest about whether expectations were actually set before putting Nathan on a formal plan.\n\nWhat was agreed that this is falling short of?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "I expect eight renewals per quarter. Nathan is falling short of that."
+},
+{
+"from": "GROUNDWORK",
+"text": "Where is that written down?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "It's not written down for Nathan specifically. I expect eight from everyone on the team."
+},
+{
+"from": "GROUNDWORK",
+"text": "An expectation that is not written down for someone is an unwritten expectation.\n\nWhat did you do, or not do, that helped get it here?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "I didn't explicitly tell Nathan that the expectation was eight renewals after his first quarter. I told him five for his first quarter, and I expected him to reach eight after that."
+},
+{
+"from": "GROUNDWORK",
+"text": "He was told five, hit that or worked to it, and the jump to eight stayed in your head. That is the whole gap right there.\n\nWhat specific, observable thing would need to happen for you to consider this resolved?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "For Nathan to consistently achieve eight renewals per quarter."
+},
+{
+"from": "GROUNDWORK",
+"text": "That target of eight makes sense once it is set, but right now he is being measured against a number he was never given.\n\nWhat support or resources have actually been put in place for Nathan to help him get from five to eight?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "I've had regular check-ins with him. I've offered advice on his sales approach."
+},
+{
+"from": "GROUNDWORK",
+"text": "Advice in check-ins gave him coaching on style, but nothing structural on how to add those extra three accounts.\n\nBefore we finish, what decision will you put to Nathan about this target, and when?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "I will tell Nathan that the expectation is eight renewals per quarter, starting next quarter. I'll do that at our next one-on-one meeting."
+},
+{
+"from": "GROUNDWORK",
+"text": "Telling him eight starts next quarter sets the target he actually lacked, rather than putting him on a formal plan for missing one he was never given.\n\nWho set that next one-on-one meeting up?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "I set up our one-on-one meetings. They're scheduled every two weeks."
+},
+{
+"from": "GROUNDWORK",
+"text": "Where does that renewals figure come from when you check it?"
+},
+{
+"from": "CAROLINE MENSAH",
+"text": "I track the renewal numbers in our CRM system."
+},
+{
+"from": "GROUNDWORK",
+"text": "You told Nathan the expectation was five renewals for his first quarter, but you had not explicitly told him that the expectation was eight renewals per quarter after that. You have held regular check-ins with him, offered advice on his sales approach, and tracked the renewal numbers in the CRM system.\n\nNext, you will tell Nathan at your next one-on-one meeting that the expectation is eight renewals per quarter, starting next quarter, with those meetings scheduled by you every two weeks, to work toward him consistently achieving eight renewals per quarter.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "nathan",
+"name": "Nathan Owusu",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nCaroline set this up to look at where your work stands and whether the expectations for your role were clearly set from the start.\n\nIn your own words, what do you understand the concern about your work to be?"
+},
+{
+"from": "NATHAN OWUSU",
+"text": "I'm not sure, really. I think maybe there's a concern about my account renewals."
+},
+{
+"from": "GROUNDWORK",
+"text": "What specifically about the renewals makes you think that: was there a target or a number you were expected to hit?"
+},
+{
+"from": "NATHAN OWUSU",
+"text": "I had a target, yes. I was told to renew five accounts. I have renewed six."
+},
+{
+"from": "GROUNDWORK",
+"text": "Where was that five-account target written down?"
+},
+{
+"from": "NATHAN OWUSU",
+"text": "It wasn't written down anywhere. I was told in person by Caroline."
+},
+{
+"from": "GROUNDWORK",
+"text": "You renewed six accounts against a target of five. Caroline told you in person that the target was five accounts, and it was not written down anywhere.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+}
+]
+}
+]
+},
+{
+"scenario": {
+"key": "cofounder"
+},
+"sessions": [
+{
+"session": 1,
+"people": [
+{
+"key": "ada",
+"name": "Ada Nwosu",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nYou set this up to get clear on what Tunde takes on, what you keep, and how the two of you decide when you disagree before signing anything.\n\nOf everything you have handled yourself for two years, what is the first specific area or function you are prepared to hand over completely?"
+},
+{
+"from": "ADA NWOSU",
+"text": "I think the first area I'm truly ready to hand over completely is going to be engineering. I've been doing all of it for two years, and Tunde is definitely going to take that on."
+},
+{
+"from": "GROUNDWORK",
+"text": "Engineering is a big bucket after two years of carrying every line of it yourself.\n\nWhat does handing that over completely actually look like on day one, are you handing him the repository, the deploy access, and the architecture decisions?"
+},
+{
+"from": "ADA NWOSU",
+"text": "Yes, absolutely. He'll get access to the repository, all the deploy access, and he'll be making the architecture decisions. I've been doing it all, but that's what a CTO does, right? So it all goes to him."
+},
+{
+"from": "GROUNDWORK",
+"text": "Handing over the repository and the deploy access draws a clean line on the build.\n\nWith engineering going entirely to Tunde, what specific function are you keeping as yours alone?"
+},
+{
+"from": "ADA NWOSU",
+"text": "I'm keeping the product direction for sure. That's mine."
+},
+{
+"from": "GROUNDWORK",
+"text": "Product direction stays yours, while architecture and code go to Tunde. The gray area is always where a technical constraint hits a product choice, and deciding in advance who breaks that deadlock saves the relationship when the pressure hits.\n\nWhen the two of you fundamentally disagree on where product ends and engineering begins, who has the final say?"
+},
+{
+"from": "ADA NWOSU",
+"text": "Oh, that's a good question. I hadn't actually thought about that before. I guess I don't know yet who has the final say. We haven't discussed it."
+},
+{
+"from": "GROUNDWORK",
+"text": "Not knowing yet is normal when you have carried everything alone for two years, but that unwritten boundary is usually where founder friction starts.\n\nWhat are you relying on Tunde to cover that the two of you have not explicitly agreed yet?"
+},
+{
+"from": "ADA NWOSU",
+"text": "Well, I'm relying on him to really own the entire engineering function, which includes hiring for engineering as well. That's a huge part of what I'm hoping he takes on. We haven't explicitly discussed the hiring part, though."
+},
+{
+"from": "GROUNDWORK",
+"text": "Hiring an entire engineering team is a massive mandate to leave unspoken. What specifically do you expect Tunde to point at after his first ninety days to show this is working?"
+},
+{
+"from": "ADA NWOSU",
+"text": "I would expect him to have a clear roadmap for the engineering team and ideally, we'd have made some progress on hiring at least one or two key engineering roles. And I'd hope he'd have identified any immediate technical debt or improvements we need to make."
+},
+{
+"from": "GROUNDWORK",
+"text": "Hiring one or two engineers and delivering an engineering roadmap gives Tunde a very clear ninety days, but neither of those expectations has actually been put in front of him yet.\n\nBefore you wrap up, what decision will you put to Tunde about these expectations, and by when?"
+},
+{
+"from": "ADA NWOSU",
+"text": "I'll put these expectations to him before we sign anything. I'll ask him directly if he's comfortable with owning the engineering roadmap and hiring. I want to have that conversation this week, ideally."
+},
+{
+"from": "GROUNDWORK",
+"text": "You decided that engineering is the first area you are ready to hand over completely to Tunde after handling all of it yourself for two years, including access to the repository, all deploy access, and making the architecture decisions as Chief Technology Officer, while you are keeping product direction as yours alone.\n\nDeciding who has the final say when you fundamentally disagree on where product ends and engineering begins is waiting on a discussion between you and Tunde, as you have not discussed it yet and do not know who has the final say. Discussing and explicitly agreeing on whether he owns hiring for engineering, as well as your ninety day expectations for him to produce a clear engineering roadmap, make progress on hiring one or two key engineering roles, and identify immediate technical debt or needed improvements, also waits on a conversation between the two of you.\n\nYou will put these expectations to Tunde directly to ask if he is comfortable with owning the engineering roadmap and hiring before you sign anything, aiming to have that conversation by Friday 8 January.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "tunde",
+"name": "Tunde Bakare",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nBefore anything else, so I ask you the right things: is this check-in about you, or do you work alongside the person it is about? One line is enough."
+},
+{
+"from": "TUNDE BAKARE",
+"text": "This check-in is about me."
+},
+{
+"from": "GROUNDWORK",
+"text": "You are coming in as co-founder and CTO, and this check-in is to build your own version of what that means before anything is signed.\n\nWhat did you understand your role in this to be, in your own words, before anyone else's version?"
+},
+{
+"from": "TUNDE BAKARE",
+"text": "My understanding was that I would be responsible for the entire product side of the business. That includes engineering, of course, but also defining what we build."
+},
+{
+"from": "GROUNDWORK",
+"text": "Defining what gets built usually touches the product roadmap, user research, and deciding what features make the cut.\n\nWhen you say defining what you build, what specific decisions belong entirely to you?"
+},
+{
+"from": "TUNDE BAKARE",
+"text": "My understanding was that the final decision on the product roadmap, on what actually gets built, would be mine. This is what I believed I was taking on."
+},
+{
+"from": "GROUNDWORK",
+"text": "Holding the final say on what gets built puts the roadmap squarely in your hands.\n\nWhen the two of you disagree on a product call or a technical trade-off, how do you expect that decision to be made?"
+},
+{
+"from": "TUNDE BAKARE",
+"text": "My understanding was, and is, that I would have the final say on the product roadmap. So, if we disagree on a product call, I expect that my decision would be the one we go with."
+},
+{
+"from": "GROUNDWORK",
+"text": "Thank you, but nothing specific came in this time.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+}
+]
+}
+]
+},
+{
+"scenario": {
+"key": "recognition"
+},
+"sessions": [
+{
+"session": 1,
+"people": [
+{
+"key": "pm",
+"name": "Laura Whitfield",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nYou set this up to look at who did what on the onboarding flow launch before the all-hands recognition.\n\nWhat specific parts of the launch were you directly responsible for overseeing and delivering?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "I oversaw the entire launch, from initial concept to deployment. I made sure we stayed on track and communicated effectively."
+},
+{
+"from": "GROUNDWORK",
+"text": "Keeping a launch on track across concept and deployment takes real coordination.\n\nTo look past the overall coordination to the work itself, what specific part of the new onboarding flow did you personally build, design, or deliver?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "I didn't personally build or design any part of it. My role was more about guiding the team and ensuring everything came together."
+},
+{
+"from": "GROUNDWORK",
+"text": "Guiding the team and holding the launch together is coordination work that keeps things from slipping.\n\nWho were the people working on the build and design with you?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "The design was really driven by Alex. And for the build, I had fantastic support from Sarah and David."
+},
+{
+"from": "GROUNDWORK",
+"text": "Alex owning the design, with Sarah and David driving the build while you held the launch together. What tangible pieces of work or deliverables can you point to that show who carried each part?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "Alex delivered all the mockups and user flows for the new onboarding experience. Sarah and David then took those designs and coded them into the functional product."
+},
+{
+"from": "GROUNDWORK",
+"text": "Alex owns the mockups and flows, Sarah and David have their code in the functional product, and your work was the coordination that tied it together. Who else worked closely enough on the build to verify who carried what?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "Nobody else worked directly on the build. It was really a focused effort by those three."
+},
+{
+"from": "GROUNDWORK",
+"text": "Just those three on the floor and you holding the edges, which leaves the picture squarely between what they built and how you directed them. What recognition decision are you weighing for this launch?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "I'm planning to highlight Alex for the excellent design work and Sarah and David for their strong engineering contributions at the all-hands meeting."
+},
+{
+"from": "GROUNDWORK",
+"text": "Highlighting Alex for design and Sarah and David for the build puts the credit on the people who produced the files and the code, rather than just whoever ends up holding the mic at the meeting. Who arranged for them to present that work?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "I will ask them to present their work."
+},
+{
+"from": "GROUNDWORK",
+"text": "Giving Alex the design segment and Sarah and David the technical demonstration directly names the builders.\n\nBeyond giving them the floor at the meeting, is there any formal decision on scope, title, or compensation tied to this delivery?"
+},
+{
+"from": "LAURA WHITFIELD",
+"text": "No, there isn't any formal decision like that right now. This check-in is just about understanding who did what for the all-hands recognition."
+},
+{
+"from": "GROUNDWORK",
+"text": "You guided the team, made sure everyone stayed on track, and handled communication across the entire onboarding flow launch from concept to deployment, without personally designing or building any part of it. Alex delivered all the mockups and user flows for the new onboarding experience. Sarah and David took those designs and coded them into the functional product, and nobody else worked directly on the build.\n\nYou will ask Alex, Sarah, and David to present their work, and you plan to highlight Alex for the design work and Sarah and David for their engineering contributions at the all-hands meeting.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "design",
+"name": "Amara Diallo",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nI am putting together a clear picture of who did what on the new onboarding flow before the all-hands.\n\nWhat specific pieces of the flow did you personally work on and make the call on?"
+},
+{
+"from": "AMARA DIALLO",
+"text": "I designed the flow itself, so the screens a user would see and the order they would see them in. I also wrote the microcopy."
+},
+{
+"from": "GROUNDWORK",
+"text": "What exists now in the live product that a user experiences because of your calls on those screens and the copy?"
+},
+{
+"from": "AMARA DIALLO",
+"text": "The whole sequence of screens a new user goes through to set up their account, and all the words on those screens, came from my work."
+},
+{
+"from": "GROUNDWORK",
+"text": "Who worked closely enough alongside you on shipping that sequence and the copy to speak directly to what you carried?"
+},
+{
+"from": "AMARA DIALLO",
+"text": "Nobody, really. I did that part myself."
+},
+{
+"from": "GROUNDWORK",
+"text": "Carrying the screens, the order, and all the microcopy from end to end without a collaborator sharing the load is carrying the entire front of that experience.\n\nIs there something specific you are hoping for out of this, such as money, title, or scope?"
+},
+{
+"from": "AMARA DIALLO",
+"text": "No, I'm happy with my role and compensation. I just want to make sure the full picture is clear."
+},
+{
+"from": "GROUNDWORK",
+"text": "You designed the new onboarding flow itself, deciding on the screens a user sees and the order they see them in, and you wrote all the microcopy. The entire sequence of screens a new user goes through to set up what they said and all the words on those screens came from your work, which you did yourself without a collaborator.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+},
+{
+"key": "eng",
+"name": "Joseph Mwangi",
+"naturalClose": true,
+"turns": [
+{
+"from": "GROUNDWORK",
+"text": "This takes about ten minutes. You can stop any time.\n\nI am gathering the picture of who built what for the new onboarding flow before the all-hands, in everyone's own words.\n\nWhat specific parts of the onboarding launch did you build or carry?"
+},
+{
+"from": "JOSEPH MWANGI",
+"text": "I built the front end for the new onboarding flow."
+},
+{
+"from": "GROUNDWORK",
+"text": "That is the front-facing part people actually move through.\n\nWhat exists now in that flow that a user or someone on the team can see and use which was not there before?"
+},
+{
+"from": "JOSEPH MWANGI",
+"text": "The entire flow is new. It's the first time users have this onboarding experience."
+},
+{
+"from": "GROUNDWORK",
+"text": "Behind that user-facing flow, was there foundational or behind-the-scenes work you had to carry to make it hold together, or did you stay strictly on the surface components?"
+},
+{
+"from": "JOSEPH MWANGI",
+"text": "I focused on the front end, the parts users interact with directly. The logic behind it was Victor's work."
+},
+{
+"from": "GROUNDWORK",
+"text": "You built the entire front end for the new onboarding flow, creating the complete user-facing experience and components that users interact with directly, while Victor handled the underlying logic behind it.\n\nYour check-in is finished, and what you said is saved."
+}
+]
+}
+]
+}
+]
+}
+]
+}
