@@ -47,7 +47,7 @@ jobs:
       trial: ${{ inputs.what == 'many chats, a trial of four' }}
     secrets: inherit
 
-  # Ninety saved moments put to the one call's instructions as they were at two commits and as they are now (journey/many-chats/saved-turns.ts).
+  # Ninety saved moments put to the one call's instructions as they were at three commits and as they are now (journey/many-chats/saved-turns.ts).
   # It passes or fails nothing.
   #   gh workflow run whatsapp-eval.yml --ref <branch> -f what="saved turns"
   saved-turns:

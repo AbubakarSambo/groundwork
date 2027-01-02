@@ -61,7 +61,7 @@ export const THE_ONE_TURN_SCHEMA = {
               },
             },
             not_known: { type: 'array', items: { type: 'string' }, description: 'What they said they do not know, or that there is none of yet.' },
-            still_open: { type: 'array', items: { type: 'string' }, description: 'Each part worth knowing that neither they nor the record have given, what holds it up first. Leave out what they cannot say, and what they would have to know that to answer. Empty when it is finished, is not theirs, or is a part of their job rather than a piece of work, such as looking after the stores.' },
+            still_open: { type: 'array', items: { type: 'string' }, description: 'Each part worth knowing that neither they nor the record have given, what holds it up first. Leave out what they cannot say, and what they would have to know that to answer. When they say it is done, the one part is something that shows it, where a photo, a file or a message could and none was given. Empty when it is not theirs, or is a part of their job rather than a piece of work, such as looking after the stores.' },
           },
           required: ['id', 'item', 'known', 'not_known', 'still_open'],
         },
