@@ -272,14 +272,14 @@ describe('what the check-in model is handed for Joyce, and for Daniel', () => {
   });
 
   it('the lean version carries it', async () => {
-    const before = { lean: process.env.GW_LEAN_CONVERSATION, env: process.env.NODE_ENV, db: process.env.DATABASE_URL };
-    Object.assign(process.env, { GW_LEAN_CONVERSATION: '1', NODE_ENV: 'development', DATABASE_URL: 'postgresql://localhost/gw_sweep_complaint' });
+    const before = { lean: process.env.NEW_CONVERSATION_FOR };
+    Object.assign(process.env, { NEW_CONVERSATION_FOR: 'everyone' });
     try {
       const prompt: string = await service().composeSystemPrompt(joyce, SAID);
       expect(prompt).not.toContain(ENGINE_RULES.slice(0, 200));
       expect(prompt).toContain(THE_BLOCK);
     } finally {
-      for (const [k, v] of [['GW_LEAN_CONVERSATION', before.lean], ['NODE_ENV', before.env], ['DATABASE_URL', before.db]] as const) {
+      for (const [k, v] of [['NEW_CONVERSATION_FOR', before.lean]] as const) {
         if (v === undefined) delete process.env[k]; else process.env[k] = v;
       }
     }
@@ -320,8 +320,8 @@ describe('what the check-in model is handed for Joyce, and for Daniel', () => {
   });
 
   it('Daniel is handed none of it on the lean version', async () => {
-    const before = { lean: process.env.GW_LEAN_CONVERSATION, env: process.env.NODE_ENV, db: process.env.DATABASE_URL };
-    Object.assign(process.env, { GW_LEAN_CONVERSATION: '1', NODE_ENV: 'development', DATABASE_URL: 'postgresql://localhost/gw_sweep_complaint' });
+    const before = { lean: process.env.NEW_CONVERSATION_FOR };
+    Object.assign(process.env, { NEW_CONVERSATION_FOR: 'everyone' });
     try {
       const prompt: string = await service().composeSystemPrompt(daniel, 'Kisumu is live.');
       expect(prompt).not.toContain(ENGINE_RULES.slice(0, 200));
@@ -329,7 +329,7 @@ describe('what the check-in model is handed for Joyce, and for Daniel', () => {
       expect(prompt).not.toMatch(/IF THEY COMPLAIN ABOUT|will not see this/);
       expect(prompt).not.toContain(THE_BLOCK);
     } finally {
-      for (const [k, v] of [['GW_LEAN_CONVERSATION', before.lean], ['NODE_ENV', before.env], ['DATABASE_URL', before.db]] as const) {
+      for (const [k, v] of [['NEW_CONVERSATION_FOR', before.lean]] as const) {
         if (v === undefined) delete process.env[k]; else process.env[k] = v;
       }
     }

@@ -3,7 +3,7 @@
  * participant would actually read, so the board, the conversations and both reports can be rated
  * against what is known to be true.
  */
-import { leanIsOnForThisProcess } from '../../src/modules/conversation/the-lean-conversation';
+import { theNewConversationIsForEveryone } from '../../src/modules/conversation/the-lean-conversation';
 import { whatTheStoredReportHasNotReadOf } from '../../src/modules/reports/a-report-is-rebuilt-when-something-new-comes-in';
 import { NestFactory } from '@nestjs/core';
 import { SchedulerRegistry } from '@nestjs/schedule';
@@ -22,10 +22,10 @@ const PW = 'SuiteRun123!';
 const OUT = process.env.OUT ?? 'journey/all-24/out';
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 /*
- * THE ONE CALL ENDS A CHECK-IN ONLY WHEN THE PERSON SAYS THEY ARE DONE (one-call-hears-the-check-in.ts), so with the test-only switch on, the people
- * played here are told that they may, and have room to get there. With it off, nothing here differs from the runs in docs/baseline.json.
+ * THE ONE CALL ENDS A CHECK-IN ONLY WHEN THE PERSON SAYS THEY ARE DONE (one-call-hears-the-check-in.ts), so where it hears them, the people
+ * played here are told that they may, and have room to get there. Where it does not, nothing here differs from the runs in docs/baseline.json.
  */
-const ONE_CALL = leanIsOnForThisProcess();
+const ONE_CALL = theNewConversationIsForEveryone();
 const MAX_TURNS = Number(process.env.MAX_TURNS ?? (ONE_CALL ? 14 : 9));
 const THEY_MAY_END_IT = 'You may end this check-in yourself. When you have answered what it asks and have nothing more to add, say that you are done.';
 /* Decision 68: SESSIONS=6 runs every scenario for six sessions, so patterns can reach three periods. */

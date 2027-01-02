@@ -89,7 +89,7 @@ import { askWhereTheNumberStands, saysWhereItStands } from './a-number-with-no-s
 import { aNumberMadeOfParts, howTheNumbersSit } from '../reports/do-the-parts-add-up-to-the-whole';
 import { somethingTheyCouldNotHaveSaid } from './something-they-could-not-have-said-themselves';
 import { movedTheirTargetToWhereTheyAre, A_STANDING_IS_NOT_A_TARGET } from './where-you-are-is-not-what-you-aim-at';
-import { leanIsOnForThisProcess, aSecondTryTheLeanVersionKeeps, THE_LEAN_CORE, today } from './the-lean-conversation';
+import { theNewConversationIsFor, theNewConversationIsForSomebody, aSecondTryTheLeanVersionKeeps, THE_LEAN_CORE, today } from './the-lean-conversation';
 import { KEPT_FOR_MS, ReadingsStartedAhead } from '../assistant/a-reading-started-ahead';
 import { theOneTurn, whatTheyCouldNotSayBefore, withTheList, itStaysOpen, type TheOneTurn } from './one-call-hears-the-check-in';
 import { whatToDoAboutTheirDeadline, theDateItHadToSay, didNotSayTheDate, SAY_THE_DATE, theQuestionTheProductAsks, repeatsTheInstruction } from './a-period-is-not-a-day';
@@ -2783,10 +2783,10 @@ export class ConversationService {
    * clarification, a self-correction, a finished check-in and the anchor's check-ins with somebody on the lead's team stay wholly as they are.
    */
   private async theOneCallHearsIt(checkIn: any): Promise<boolean> {
-    if (!leanIsOnForThisProcess() || checkIn.status === CheckInStatus.COMPLETED || checkIn.isSelfCorrection || checkIn.isClarification || checkIn.isSetup) return false;
-    if (checkIn.participant?.partyType === PartyType.INITIATOR) return true;
-    const ground = await this.prisma.ground.findUnique({ where: { id: checkIn.groundId }, select: { startedFrom: true, scenario: true } });
-    return !(aCheckInStartedFromTheAnchor(ground) && (await theAnchorScenarioIsOn(this.prisma)) === true);
+    if (!theNewConversationIsForSomebody() || checkIn.status === CheckInStatus.COMPLETED || checkIn.isSelfCorrection || checkIn.isClarification || checkIn.isSetup) return false;
+    const ground = await this.prisma.ground.findUnique({ where: { id: checkIn.groundId }, select: { organizationId: true, startedFrom: true, scenario: true } });
+    if (!theNewConversationIsFor(ground?.organizationId)) return false;
+    return checkIn.participant?.partyType === PartyType.INITIATOR || !(aCheckInStartedFromTheAnchor(ground) && (await theAnchorScenarioIsOn(this.prisma)) === true);
   }
 
   /** What the one call is told: the check-in as it stands, and what is about this message alone. */
@@ -2847,7 +2847,7 @@ export class ConversationService {
    * message goes to another door, nobody takes either, and nothing is stamped.
    */
   async beginTheNextMessage(one: string | { id: string }, words: string): Promise<void> {
-    if (!leanIsOnForThisProcess()) return;
+    if (!theNewConversationIsForSomebody()) return;
     try {
       const message = withoutBankDetails(words);
       const checkIn: any = typeof one === 'string' ? await this.prisma.checkIn.findUnique({ where: { id: one }, include: { participant: { include: { user: { select: { firstName: true, lastName: true } } } } } }) : one;

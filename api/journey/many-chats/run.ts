@@ -19,7 +19,7 @@ import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/modules/prisma/prisma.service';
 import { AnthropicService, ChatTurn } from '../../src/modules/conversation/anthropic.service';
 import { inBatches } from '../../src/modules/conversation/eval-bench/results';
-import { leanIsOnForThisProcess } from '../../src/modules/conversation/the-lean-conversation';
+import { theNewConversationIsForEveryone } from '../../src/modules/conversation/the-lean-conversation';
 import { sessionClaims } from '../../src/modules/auth/a-session-token';
 import { whatTheStoredReportHasNotReadOf } from '../../src/modules/reports/a-report-is-rebuilt-when-something-new-comes-in';
 import { http, send } from '../all-24/the-app';
@@ -162,7 +162,7 @@ async function main() {
   const prisma: any = app.get(PrismaService);
   const model = app.get(AnthropicService);
   const jwt = app.get(JwtService, { strict: false });
-  const path = leanIsOnForThisProcess() ? 'one call' as const : 'live' as const;
+  const path = theNewConversationIsForEveryone() ? 'one call' as const : 'live' as const;
 
   const one = async (at: AtWork, n: number) => {
     const day = await theChat(prisma, jwt, model, at, n).catch((e: any): APlayedDay => ({ chat: [], answers: [], stopped: false, error: String(e?.message ?? e).slice(0, 300) }));

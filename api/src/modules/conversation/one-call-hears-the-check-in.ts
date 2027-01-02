@@ -10,7 +10,7 @@ import type { AField } from './what-a-complete-answer-holds';
  * twice, and a check-in ended on "I do not know". Here one call reads the whole chat, brings its list of the work up to date (what is known, what
  * they cannot say, what is still open), and from that list decides the next question and whether the check-in is over.
  *
- * Behind the test-only switch (the-lean-conversation.ts): nobody's live check-in runs on it until Hafsah has read its conversations and said yes.
+ * Only for whom NEW_CONVERSATION_FOR names (the-lean-conversation.ts): nobody's live check-in runs on it until Hafsah has read its conversations and said yes.
  */
 
 /** What a question can ask about a thing. The model says which its question is, so a question asked before is known by what it asks, not its words. */

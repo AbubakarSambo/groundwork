@@ -79,8 +79,8 @@ jobs:
     env:
       DATABASE_URL: postgresql://groundwork:groundwork@127.0.0.1:5432/gw_sweep_whatsapp
       NODE_ENV: development
-      # Read only in development, on a database named gw_sweep_ (the-lean-conversation.ts).
-      GW_LEAN_CONVERSATION: '1'
+      # Who gets the new conversation (the-lean-conversation.ts). Empty is nobody.
+      NEW_CONVERSATION_FOR: everyone
       TZ: UTC
       PORT: "3000"
       CORS_ORIGINS: http://127.0.0.1:5173

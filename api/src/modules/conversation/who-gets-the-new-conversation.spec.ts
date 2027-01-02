@@ -1,5 +1,5 @@
 import { ConversationService } from './conversation.service';
-import { leanIsOnForThisProcess } from './the-lean-conversation';
+import { theNewConversationIsFor, theNewConversationIsForSomebody } from './the-lean-conversation';
 import { HERS_TO_DRAW } from './a-verdict-is-not-a-question';
 import { IT_NAMED_THE_UNTOLD_NUMBER } from './an-untold-goals-number-is-not-said';
 import { SAY_THE_DATE } from './a-period-is-not-a-day';
@@ -9,24 +9,40 @@ import { ASK_ONE_THING } from './a-turn-asks-one-thing';
 import { askedOnceMoreBecause } from './nobody-is-left-looking-at-a-paragraph';
 
 /**
- * HAFSAH, 14 OCTOBER 2026 (fix list, item 4): "Don't change the live conversation until she's read the transcripts and said yes." The lean
- * version exists only for replays on this computer. This file was lost in a merge with the client's half of it, and Halima's opening with them.
+ * HAFSAH, 14 OCTOBER 2026 (fix list, item 4): "Don't change the live conversation until she's read the transcripts and said yes." Until then the
+ * setting is not set where people are, and with it not set nobody gets it. It used to need a test database and NODE_ENV too, so it could not be
+ * tried with a few people first; now it names them (2 January 2027).
  */
-const LOCAL = { GW_LEAN_CONVERSATION: '1', NODE_ENV: 'development', DATABASE_URL: 'postgresql://nobody@localhost:5432/gw_sweep_lean' };
+const ON = { NEW_CONVERSATION_FOR: 'everyone' };
 
-describe('the lean conversation is never on where people are', () => {
-  it('is on only with the switch, in development, against a local test database, and is off in this test run', () => {
-    expect(leanIsOnForThisProcess(LOCAL as any)).toBe(true);
-    for (const not of [{ GW_LEAN_CONVERSATION: undefined }, { NODE_ENV: 'production' }, { DATABASE_URL: 'postgresql://user@db.example.internal:5432/railway' }, { DATABASE_URL: 'postgresql://nobody@localhost:5432/groundwork' }]) {
-      expect(leanIsOnForThisProcess({ ...LOCAL, ...not } as any)).toBe(false);
+describe('who gets the new conversation', () => {
+  const is = (organizationId: string | null, setting?: string) => theNewConversationIsFor(organizationId, { NEW_CONVERSATION_FOR: setting } as any);
+
+  it('nobody, where the setting is not set, as in this test run', () => {
+    expect(process.env.NEW_CONVERSATION_FOR).toBeUndefined();
+    expect(theNewConversationIsFor('org-halden')).toBe(false);
+    for (const empty of [undefined, '', ' ', ',']) {
+      expect(is('org-halden', empty)).toBe(false);
+      expect(theNewConversationIsForSomebody({ NEW_CONVERSATION_FOR: empty } as any)).toBe(false);
     }
-    expect(leanIsOnForThisProcess()).toBe(false);
+  });
+
+  it('only the organisations it names, whole, and never by any other word or setting', () => {
+    expect(is('org-halden', 'org-kanem, org-halden')).toBe(true);
+    expect(is('org-halden-2', 'org-kanem, org-halden')).toBe(false);
+    expect(is(null, 'org-halden')).toBe(false);
+    for (const wrong of ['1', 'true', 'all', 'everyone, org-kanem']) expect(is('org-halden', wrong)).toBe(false);
+    expect(theNewConversationIsFor('org-halden', { GW_LEAN_CONVERSATION: '1', NODE_ENV: 'development', DATABASE_URL: 'postgresql://localhost/gw_sweep_lean' } as any)).toBe(false);
+  });
+
+  it('everyone, where it says everyone', () => {
+    expect(is('org-halden', 'everyone')).toBe(true);
   });
 });
 
 describe('a second try the lean conversation does not make', () => {
-  const before = Object.fromEntries(Object.keys(LOCAL).map((k) => [k, process.env[k]]));
-  beforeEach(() => { Object.assign(process.env, LOCAL); });
+  const before = Object.fromEntries(Object.keys(ON).map((k) => [k, process.env[k]]));
+  beforeEach(() => { Object.assign(process.env, ON); });
   afterEach(() => { for (const [k, v] of Object.entries(before)) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
   const service = () => {
     const s: any = Object.create(ConversationService.prototype);

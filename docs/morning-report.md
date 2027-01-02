@@ -1,5 +1,15 @@
 # Morning report
 
+## 2 January 2027: the new conversation has a setting of its own (off until it is set)
+
+Until now the new conversation could only be switched on for a test, on a test database. It can now be given to a few people first. The setting is called `NEW_CONVERSATION_FOR`. It holds the ids of the organisations that get it, or the one word `everyone`. When it is not set, nobody gets it, and today nothing changes for anybody. The old setting, `GW_LEAN_CONVERSATION`, does nothing any more. The row for it in `docs/what-abubakar-needs.md` is corrected.
+
+This changes one safeguard, so it is said plainly: before, this setting could do nothing on a real database, and now it can. It must not be set until the new conversation has passed its tests and has its yes. Taking it out and starting again puts everybody back.
+
+How it meets the five rules. One, the cause was a test-only condition where a choice of who gets it was needed. Two, one setting takes the place of three conditions. Three, one file reads it, and the simulations use the same setting. Four, who gets it is a fixed rule, because it must be predictable. Five, a test shows that with it not set nobody gets it, and that an organisation it does not name gets the same instructions word for word.
+
+**Tell Hafsah this**: the new conversation is still off for everybody. When it is time, it can be tried with one organisation first.
+
 ## 2 January 2027: "I do not know" is remembered from before the new conversation too (behind the test switch)
 
 When somebody says they do not know something, they are not asked it again on a later day. The new conversation and today's conversation keep that answer in different places, and the new one read only its own. So in everybody's first check-in after the change, Groundwork could have asked again for what they had already said they do not know. It now reads both places, and leaves out what they have answered since. Nine check-ins by eight people hold such an answer today.

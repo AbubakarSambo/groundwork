@@ -8,8 +8,8 @@ import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
  * started and to fill the board, drawing on the patterns, coaching, role behaviour and probes, in the tone she wants."
  * And: "Don't change the live conversation until she's read the transcripts and said yes."
  *
- * So this is never on where people are. It is on only for an API started on this computer, against a test database, with
- * GW_LEAN_CONVERSATION=1 set (leanIsOnForThisProcess). Everywhere else, the conversation is byte for byte what it was.
+ * So nobody gets it unless the setting NEW_CONVERSATION_FOR names their organisation (theNewConversationIsFor), and it is not set anywhere people
+ * are before that yes. Everywhere else, the conversation is byte for byte what it was.
  *
  * WHAT THE LEAN VERSION KEEPS (docs/conversation-rules.md, "The lean version"):
  *  - what this kind of check-in is for, and what it needs to learn to get started and to fill the board: the intake block,
@@ -24,11 +24,16 @@ import { ABOUT_HOW_LONG } from '../../common/how-long-a-check-in-takes';
  * not run (aSecondTry in conversation.service.ts).
  */
 
-/** Only on this computer, only against a test database, only when asked for. */
-export function leanIsOnForThisProcess(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.GW_LEAN_CONVERSATION === '1'
-    && env.NODE_ENV === 'development'
-    && /\/gw_sweep_[a-z0-9_]+(\?|$)/i.test(env.DATABASE_URL ?? '');
+/**
+ * WHO THE NEW CONVERSATION IS FOR: the setting NEW_CONVERSATION_FOR, read here and nowhere else. Not set, it is for nobody. It holds the ids of
+ * organisations with commas between them, so that a few people can have it first, or the one word `everyone`. Anything else in it names nobody.
+ * Taking it out, and starting again, puts everybody back: what the one call keeps is read by the other way too.
+ */
+const named = (env: NodeJS.ProcessEnv): string[] => (env.NEW_CONVERSATION_FOR ?? '').split(',').map((id) => id.trim()).filter(Boolean);
+export const theNewConversationIsForEveryone = (env: NodeJS.ProcessEnv = process.env): boolean => named(env).join() === 'everyone';
+export const theNewConversationIsForSomebody = (env: NodeJS.ProcessEnv = process.env): boolean => named(env).length > 0;
+export function theNewConversationIsFor(organizationId: string | null | undefined, env: NodeJS.ProcessEnv = process.env): boolean {
+  return theNewConversationIsForEveryone(env) || (!!organizationId && named(env).includes(organizationId));
 }
 
 /**

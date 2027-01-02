@@ -12,9 +12,9 @@ import { WhatsAppForAnOrganisationService } from '../public-api/whatsapp-for-an-
 
 /**
  * ONE CALL HEARS THE CHECK-IN (1 January 2027): it keeps the list of the work, chooses the next question from it and decides the ending. Read
- * through the real sendMessage, with the test-only switch on, as the person reads it and as it is kept.
+ * through the real sendMessage, with the setting on, as the person reads it and as it is kept.
  */
-const ON = { GW_LEAN_CONVERSATION: '1', NODE_ENV: 'development', DATABASE_URL: 'postgresql://nobody@localhost:5432/gw_sweep_one_call' };
+const ON = { NEW_CONVERSATION_FOR: 'everyone' };
 const was = Object.fromEntries(Object.keys(ON).map((k) => [k, process.env[k]]));
 const switchOn = () => Object.assign(process.env, ON);
 const switchOff = () => { for (const [k, v] of Object.entries(was)) if (v === undefined) delete process.env[k]; else process.env[k] = v; };
@@ -470,6 +470,28 @@ describe('a check-in the one call does not hear is wholly as it was', () => {
       const h = made(kind);
       expect(await h.s.theOneCallHearsIt(await h.s.prisma.checkIn.findUnique({ where: { id: 'ci1' } }))).toBe(true);
     }
+  });
+});
+
+describe('an organisation the setting does not name', () => {
+  afterEach(switchOff);
+  const his = async (setting?: string) => {
+    if (setting) process.env.NEW_CONVERSATION_FOR = setting;
+    const h = musa('I do not know.', [turnOf()]);
+    const it = await h.s.prisma.checkIn.findUnique({ where: { id: 'ci1' } });
+    const prompts = [await h.s.composeSystemPrompt(it, 'I do not know.'), await h.s.composeSystemPrompt(it, undefined, { forTheOpener: true })];
+    await h.send();
+    return { prompts, heardByTheOneCall: h.ours().length, theOtherWay: h.systems };
+  };
+
+  it('stays as it is, word for word, and the one it names is heard by the one call', async () => {
+    const off = await his();
+    expect(await his('org2')).toEqual(off);
+    expect(off.heardByTheOneCall).toBe(0);
+    expect(off.theOtherWay.length).toBeGreaterThan(0);
+    const named = await his('org2, org1');
+    expect(named.heardByTheOneCall).toBe(1);
+    expect(named.prompts).not.toEqual(off.prompts);
   });
 });
 
